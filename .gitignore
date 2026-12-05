@@ -5,3 +5,7 @@ node_modules/
 .next/
 .vercel/
 .DS_Store
+dist/
+coverage/
+test-results/
+playwright-report/

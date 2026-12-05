@@ -1,0 +1,24 @@
+{
+  "name": "payguard-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A testnet invoice verification and payment desk",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "test": "node --test test/*.test.js",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@hashgraph/sdk": "^2.80.0",
+    "viem": "^2.45.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "vite": "^7.3.0"
+  }
+}
