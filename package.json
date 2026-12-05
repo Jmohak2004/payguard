@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "A testnet invoice verification and payment desk",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
@@ -20,5 +22,10 @@
   "devDependencies": {
     "@playwright/test": "^1.58.0",
     "vite": "^7.3.0"
+  },
+  "overrides": {
+    "protobufjs@8.0.0": "^8.6.6",
+    "protobufjs@7.5.4": "^7.6.6",
+    "@grpc/grpc-js@1.12.6": "^1.14.7"
   }
 }
