@@ -1,0 +1,30 @@
+import { erc20Abi, isAddressEqual, parseEventLogs } from 'viem';
+
+export async function checkReceipt(payment, client, hash = payment.hash) {
+  if (!/^0x[0-9a-fA-F]{64}$/.test(hash ?? '')) throw new Error('Supply the transaction hash from wallet history to reconcile this attempt.');
+  if (await client.getChainId() !== payment.chainId) throw new Error('Wrong receipt network.');
+  const [tx, receipt] = await Promise.all([
+    client.getTransaction({ hash }), client.getTransactionReceipt({ hash })
+  ]);
+  const expected = payment.transaction;
+  if (!tx.to || !isAddressEqual(tx.from, payment.account) || !isAddressEqual(tx.to, expected.to) ||
+      tx.value !== BigInt(expected.value) || tx.input.toLowerCase() !== expected.data.toLowerCase() ||
+      receipt.transactionHash.toLowerCase() !== hash.toLowerCase() || tx.blockHash !== receipt.blockHash) {
+    throw new Error('Wallet transaction does not match this approval.');
+  }
+  if (receipt.blockNumber < BigInt(payment.firstBlock)) throw new Error('Receipt predates this approval.');
+  if (payment.chainId === 11155111 && (await client.getBlockNumber()) <= receipt.blockNumber) {
+    throw new Error('Waiting for a second Sepolia confirmation.');
+  }
+  if (receipt.status === 'reverted') return 'failed';
+  if (receipt.status !== 'success') throw new Error('Receipt status is unavailable.');
+  if (payment.action === 'fund') return 'funded';
+  if (payment.token !== 'native') {
+    const logs = parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: receipt.logs });
+    const matching = logs.filter(log => isAddressEqual(log.address, payment.token) &&
+      isAddressEqual(log.args.from, payment.account) && isAddressEqual(log.args.to, payment.address));
+    const delivered = matching.reduce((sum, log) => sum + log.args.value, 0n);
+    if (delivered !== BigInt(payment.baseUnits)) throw new Error('Exact token delivery could not be verified. This invoice stays reserved.');
+  }
+  return 'paid';
+}
