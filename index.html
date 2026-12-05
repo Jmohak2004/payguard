@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#113b34">
+    <meta name="description" content="Verify a seller's payment instructions, review funding and approve testnet invoices.">
+    <title>PayGuard · Invoice workspace</title>
+    <link rel="icon" type="image/svg+xml" href="./mark.svg">
+    <script type="module" src="./src/ui/app.js"></script>
+  </head>
+  <body>
+    <a href="#workspace" class="skip">Skip to workspace</a>
+    <header class="masthead">
+      <div class="mast-inner">
+        <a href="#workspace" class="brand" aria-label="PayGuard workspace"><span class="mark" aria-hidden="true">✓</span>PayGuard</a>
+        <nav aria-label="Primary">
+          <a href="#workspace" aria-current="page">Workspace</a>
+          <a href="#sellers">Sellers</a>
+          <a href="#activity">Activity</a>
+        </nav>
+        <label class="mode"><span class="lamp" aria-hidden="true"></span><span class="sr">Environment</span><select id="mode"><option value="practice">Practice</option><option value="testnet">Live testnet</option></select></label>
+      </div>
+    </header>
+    <main id="main">
+      <div id="notice" role="status" aria-live="polite"></div>
+      <section class="view" id="workspace" tabindex="-1">
+        <div class="hero"><div><p class="kicker">Payment operations</p><h1>Invoice workspace<span>.</span></h1><p>Check the seller and funding route before approving a payment.</p></div></div>
+        <div class="layout">
+          <section class="panel workpanel" aria-labelledby="review-title">
+            <div class="panel-heading"><span class="tile" aria-hidden="true">↗</span><div><h2 id="review-title">Review an invoice</h2><p>Use payment details from the original invoice.</p></div></div>
+            <form id="review-form">
+              <label for="seller-choice">Saved seller</label>
+              <select id="seller-choice"><option value="">Choose a seller</option></select>
+              <a class="field-link" href="#sellers">Manage sellers <span aria-hidden="true">↗</span></a>
+              <div class="field-head"><label for="invoice">Invoice text</label><button type="button" id="example" class="text-btn">Use practice invoice</button></div>
+              <textarea id="invoice" rows="8" maxlength="16384" required spellcheck="false" placeholder="Paste the invoice number, recipient address, asset and amount…"></textarea>
+              <div class="upload-row"><label class="upload" for="upload">Import file <span aria-hidden="true">↑</span></label><input type="file" id="upload" accept=".txt,.json,text/plain,application/json"><span id="file-hint">TXT or JSON · 16 KiB max</span></div>
+              <details class="format-help"><summary>Invoice format</summary><p>Use JSON or one labeled field per line. Enter amounts as decimal strings and dates as YYYY-MM-DD.</p><ul><li><code>seller</code> · seller ENS name</li><li><code>number</code> · unique invoice number</li><li><code>address</code> · invoice recipient</li><li><code>chainId</code> · 296 or 11155111</li><li><code>token</code> · native or a token address</li><li><code>amount</code> · asset units</li><li><code>due</code> · payment due date</li></ul><p>For labeled text, separate each field name and value with a colon.</p></details>
+              <label class="checkbox" id="model-control" hidden><input type="checkbox" id="model"><span>Send this invoice to the configured AI extraction service.</span></label>
+              <div class="actions"><button type="submit" class="primary">Verify invoice <span aria-hidden="true">→</span></button></div>
+            </form>
+            <div id="review-result" aria-live="polite"></div>
+          </section>
+          <aside class="rail">
+            <section class="panel steps"><div class="side-title"><span class="small-shield" aria-hidden="true">✓</span><h2>Verification process</h2></div>
+              <ol class="timeline"><li><strong>Identify the seller</strong><p>Use a contact you confirmed independently.</p></li><li><strong>Check payment details</strong><p>Compare the invoice with the seller’s current records.</p></li><li><strong>Approve the payment</strong><p>Review the amount and funding route before signing.</p></li></ol>
+            </section>
+            <section class="mode-card"><div class="mode-card-head"><span class="lamp" aria-hidden="true"></span><h2 id="env-title">Practice environment</h2></div><p id="env-note">Payments are simulated in this browser. You can try the full flow without connecting a wallet.</p></section>
+            <details class="agent-card panel" id="agent-card" hidden><summary>Look up agent identity</summary><form id="agent-form"><label for="agent">Agent ENS name</label><input id="agent" required placeholder="agent.eth"><button type="submit" class="secondary">Resolve records</button></form><div id="agent-info"></div></details>
+          </aside>
+        </div>
+      </section>
+      <section class="view" id="sellers" hidden tabindex="-1">
+        <div class="hero"><div><p class="kicker">Seller directory</p><h1>Saved sellers<span>.</span></h1><p>Save the payment identity you confirmed with each seller.</p></div></div>
+        <div class="layout">
+          <section class="panel workpanel"><div class="panel-heading"><div><h2>Add or reconfirm a seller</h2><p>Get the ENS name directly from the seller through a separate channel.</p></div></div>
+            <form id="contact-form">
+              <label for="ens">Seller ENS name</label><input id="ens" type="text" placeholder="studio.eth" autocomplete="off" required maxlength="255">
+              <label for="chain">Payment network</label><select id="chain"><option value="296">Hedera testnet</option><option value="11155111">Ethereum Sepolia</option></select>
+              <label for="token">Payment asset</label><input id="token" value="native" required autocomplete="off" spellcheck="false" aria-describedby="token-hint"><p class="side-note" id="token-hint">Enter “native” for HBAR or ETH, or the token contract address.</p>
+              <label for="limit">Per-invoice limit (asset units)</label><input id="limit" type="text" inputmode="decimal" value="1" required maxlength="79" autocomplete="off">
+              <label class="checkbox"><input id="confirmed" type="checkbox" required><span>I confirmed this seller’s identity through a channel independent of the invoice.</span></label>
+              <button class="primary" type="submit">Save seller <span aria-hidden="true">→</span></button>
+            </form>
+          </section>
+          <section class="panel directory-panel"><div class="side-title"><h2>Your directory</h2></div><div id="directory"></div></section>
+        </div>
+      </section>
+      <section class="view" id="activity" hidden tabindex="-1">
+        <div class="hero"><div><p class="kicker">Payment operations</p><h1>Activity log<span>.</span></h1><p>Inspect payment decisions, pending transactions and receipts.</p></div></div>
+        <section class="panel workpanel"><div class="panel-heading"><div><h2>Workspace activity</h2><p id="activity-note">Records for the current environment, newest first.</p></div></div><div id="history"></div></section>
+      </section>
+    </main>
+    <footer><span>PayGuard</span><span>Testnet payment workspace</span></footer>
+    <noscript><p>Enable JavaScript to open the payment workspace.</p></noscript>
+  </body>
+</html>
