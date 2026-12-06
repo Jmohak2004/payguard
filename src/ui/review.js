@@ -1,6 +1,26 @@
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
+import {invoiceKey} from '../core/policy.js';
 
-export function renderReview(invoice, review, mode, approve) {
+function vaultResult(host, result) {
+  host.replaceChildren();
+  if (result.status === 'executed' || result.status === 'approved') {
+    host.append(element('p', 'Broadcast from the vault confirmed.'));
+    const link = element('a', 'View on Etherscan →');
+    link.href = result.explorerUrl;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    host.append(link);
+  } else if (result.status === 'pending_approval') {
+    host.append(element('p', 'Stored for owner approval. It will appear under Vault approvals in Activity.'));
+  } else if (result.status === 'blocked') {
+    host.append(element('p', result.reason || 'Blocked invoices never touch the chain.'));
+  } else {
+    host.append(element('p', result.message || result.error || 'The vault could not complete this request.'));
+    if (result.hint) host.append(element('p', result.hint, 'meta'));
+  }
+}
+
+export function renderReview(invoice, review, mode, approve, vault) {
   const host = byId('review-result');
   const panel = element('section', undefined, 'result');
   panel.dataset.verdict = review.decision;
@@ -22,6 +42,27 @@ export function renderReview(invoice, review, mode, approve) {
     const action = funding ? 'funding swap' : 'payment';
     if (funding) panel.append(element('p', 'This approval covers the swap. Review the invoice again before paying the seller.'));
     panel.append(button('Approve ' + (mode === 'practice' ? 'practice ' : 'testnet ') + action, () => approve(review.approvalId), 'primary'));
+  }
+  if (vault && (review.decision === 'PAY' || review.decision === 'ASK')) {
+    const out = element('p', '', 'meta');
+    out.setAttribute('aria-live', 'polite');
+    const label = review.decision === 'PAY' ? 'Pay from Bloxchain vault' : 'Request owner approval (on-chain vault)';
+    const submit = button(label, async event => {
+      const target = event.currentTarget;
+      target.disabled = true;
+      out.textContent = 'Contacting the vault…';
+      try {
+        vaultResult(out, await vault.submit({
+          decision: review.decision, invoiceKey: invoiceKey(invoice), seller: invoice.seller,
+          to: invoice.address, amount: invoice.amount, reasons: review.reasons,
+        }));
+      } catch (error) {
+        vaultResult(out, { status: 'failed', message: error instanceof Error ? error.message : 'The vault request failed.' });
+      } finally {
+        target.disabled = false;
+      }
+    });
+    panel.append(submit, out);
   }
   host.replaceChildren(panel);
   title.focus({preventScroll: true});

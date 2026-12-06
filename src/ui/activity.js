@@ -1,5 +1,62 @@
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
 
+export function vaultHost() {
+  let host = byId('vault-approvals');
+  if (!host) {
+    host = element('section', undefined, 'panel workpanel');
+    host.id = 'vault-approvals';
+    byId('activity').append(host);
+  }
+  return host;
+}
+
+export function clearVault() {
+  byId('vault-approvals')?.remove();
+}
+
+export function announceVaultResult(live, result) {
+  live.replaceChildren();
+  if (result.status === 'executed' || result.status === 'approved') {
+    live.append(element('span', 'Broadcast from the vault confirmed. '));
+    const link = element('a', 'View on Etherscan →');
+    link.href = result.explorerUrl;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    live.append(link);
+  } else if (result.status === 'rejected' && result.id) {
+    live.append(element('span', 'Vault request rejected and recorded.'));
+  } else if (result.status === 'pending_approval') {
+    live.append(element('span', 'Stored for owner approval.'));
+  } else {
+    live.append(element('span', result.message || result.error || 'The vault could not complete this request. '));
+    if (result.hint) live.append(element('span', result.hint));
+  }
+}
+
+export function renderVaultRequests(host, requests, decide) {
+  host.replaceChildren();
+  host.append(element('h2', 'Vault approvals'));
+  host.append(element('p', 'Agent-signed transfers waiting for a human broadcast from the Bloxchain vault.', 'meta'));
+  const live = element('p', '', 'meta');
+  live.id = 'vault-result';
+  live.setAttribute('aria-live', 'polite');
+  if (!requests.length) {
+    host.append(element('p', 'No pending vault requests.', 'empty'), live);
+    return live;
+  }
+  for (const request of requests) {
+    const row = element('article', undefined, 'activity-row');
+    row.append(element('h3', request.seller + ' · ' + request.amount));
+    row.append(fields([['Recipient', request.to], ['Reasons', (request.reasons || []).join(' ')]]));
+    const approve = button('Approve ' + request.seller + ' vault request', event => decide(request.id, 'approve', event.currentTarget, live));
+    const reject = button('Reject ' + request.seller + ' vault request', event => decide(request.id, 'reject', event.currentTarget, live));
+    row.append(approve, reject);
+    host.append(row);
+  }
+  host.append(live);
+  return live;
+}
+
 function printable(detail) {
   return typeof detail === 'string' ? detail : JSON.stringify(detail);
 }

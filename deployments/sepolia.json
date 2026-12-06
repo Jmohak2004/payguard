@@ -1,0 +1,46 @@
+{
+  "chainId": 11155111,
+  "vault": "0x06D8B78EE71cF966c66BE98Fbc2C3Df83C078821",
+  "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "tokenDecimals": 6,
+  "owner": "0x8e678dB1D4830ab35e931FfA3a00B3267B3A72D8",
+  "broadcaster": "0x8e678dB1D4830ab35e931FfA3a00B3267B3A72D8",
+  "agent": "0x6A1d13f76f6EF32b5e0aB166ECF26d59b028Af25",
+  "agentRole": "0x48270d19c11293752c24188f3cb1df72b34623acdfc62dd118d9ec7b4cbdf820",
+  "catalog": "createx-v1.1.0",
+  "mint": {
+    "txHash": "0x57b0f2c871880a4327d601a5fd284c8436b70aebdd24545d918b75889ee24b99",
+    "explorerUrl": "https://sepolia.etherscan.io/tx/0x57b0f2c871880a4327d601a5fd284c8436b70aebdd24545d918b75889ee24b99"
+  },
+  "guardBatch": {
+    "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "txHash": "0x4ce6e6c15cdac60e2868f067695a1e841e1e9947a5b0dbbecf163b05d5e15e87",
+    "explorerUrl": "https://sepolia.etherscan.io/tx/0x4ce6e6c15cdac60e2868f067695a1e841e1e9947a5b0dbbecf163b05d5e15e87"
+  },
+  "roleBatch": {
+    "agentRole": "0x48270d19c11293752c24188f3cb1df72b34623acdfc62dd118d9ec7b4cbdf820",
+    "agent": "0x6A1d13f76f6EF32b5e0aB166ECF26d59b028Af25",
+    "txHash": "0xe547716bdbf1d8251971a1167fc5e9425f7f4fc797b0f860afc827afc52f4dc8",
+    "explorerUrl": "https://sepolia.etherscan.io/tx/0xe547716bdbf1d8251971a1167fc5e9425f7f4fc797b0f860afc827afc52f4dc8"
+  },
+  "demo": {
+    "seller": "0xcF17d7bcFE7Cef047D75F97F7F71e26D6CA63650",
+    "allowedTransfer": {
+      "txHash": "0x69a2b4a627eed35b27a5ce6911ce54a98ce94f6cbc853f2d9efc227ec32eb048",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x69a2b4a627eed35b27a5ce6911ce54a98ce94f6cbc853f2d9efc227ec32eb048"
+    },
+    "relayAutoPay": {
+      "txHash": "0xc90b94df389fbaa2e85422e2118268d7dcc2347758eb2e8c6e47b472949a2114",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0xc90b94df389fbaa2e85422e2118268d7dcc2347758eb2e8c6e47b472949a2114"
+    },
+    "humanApproved": {
+      "txHash": "0x34eecff8141013864e3e1b6cfba63569397af17126ce327850262c47bf0aaab8",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x34eecff8141013864e3e1b6cfba63569397af17126ce327850262c47bf0aaab8"
+    },
+    "offPolicyRejected": {
+      "txHash": "0xd013a2e601352447e1973bcd6c6f325043f696825eb6723f2806f861b4e934e0",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0xd013a2e601352447e1973bcd6c6f325043f696825eb6723f2806f861b4e934e0"
+    }
+  },
+  "updatedAt": "2026-12-06T13:38:41.624Z"
+}

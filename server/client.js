@@ -17,7 +17,8 @@ export async function relayStatus() {
 }
 
 export async function relayPost(path, body) {
-  if (!['/api/extract', '/api/audit', '/api/uniswap/quote', '/api/uniswap/swap'].includes(path)) {
+  if (!['/api/extract', '/api/audit', '/api/uniswap/quote', '/api/uniswap/swap',
+      '/api/vault/status', '/api/vault/submit', '/api/vault/requests', '/api/vault/approve', '/api/vault/reject'].includes(path)) {
     throw new Error('Unknown local relay route.');
   }
   const { csrfToken } = await relayStatus();

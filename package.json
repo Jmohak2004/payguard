@@ -14,9 +14,13 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test test/*.test.js",
     "test:browser": "playwright test",
-    "test:live": "node --test test/providers.live.js"
+    "test:live": "node --test test/providers.live.js",
+    "vault:setup": "node --env-file-if-exists=.env scripts/vault-setup.js",
+    "vault:demo": "node --env-file-if-exists=.env scripts/vault-demo.js"
   },
   "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
     "@hashgraph/sdk": "^2.80.0",
     "viem": "^2.45.0"
   },
