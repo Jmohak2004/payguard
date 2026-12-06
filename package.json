@@ -13,19 +13,21 @@
     "preview": "vite preview --host 127.0.0.1",
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test test/*.test.js",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:live": "node --test test/providers.live.js"
   },
   "dependencies": {
     "@hashgraph/sdk": "^2.80.0",
     "viem": "^2.45.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.58.0",
     "vite": "^7.3.0"
   },
   "overrides": {
     "protobufjs@8.0.0": "^8.6.6",
     "protobufjs@7.5.4": "^7.6.6",
-    "@grpc/grpc-js@1.12.6": "^1.14.7"
+    "@grpc/grpc-js": "1.14.7"
   }
 }
