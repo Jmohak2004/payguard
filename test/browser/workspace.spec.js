@@ -13,7 +13,7 @@ async function savePracticeSeller(page, name = 'design-studio.eth') {
 }
 
 test.beforeEach(async ({page}) => {
-  await page.goto('./');
+  await page.goto('./app/');
   await expect(page.getByRole('heading', {name: 'Invoice workspace.'})).toBeVisible();
 });
 
