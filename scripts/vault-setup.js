@@ -34,7 +34,6 @@ import {
   encodeAddWallet,
   encodeCreateRole,
   EngineBlox,
-  GAS_ENVELOPE,
   getBitValue,
   GuardConfigActionType,
   GUARD_CONTROLLER_FUNCTION_SELECTORS,
@@ -63,7 +62,10 @@ const AGENT_ROLE_NAME = 'AGENT_SIGNER';
 const AGENT_ROLE_MAX_WALLETS = 2n;
 const META_TX_DEADLINE_SEC = 3600n;
 /** Outer gas for config-batch submits (SPEC section 9.3: over-provision, basefee is ~0.001 gwei). */
-const BATCH_SUBMIT_GAS = 20_000_000n;
+const BATCH_SUBMIT_GAS = 40_000_000n;
+/* Sepolia gas overlay; GAS_ENVELOPE is fork-era. */
+const GUARD_BATCH_INNER_GAS = 8_000_000n;
+const ROLE_BATCH_INNER_GAS = 15_000_000n;
 const EXPLORER_TX_BASE = 'https://sepolia.etherscan.io/tx';
 const CIRCLE_FAUCET_URL = 'https://faucet.circle.com';
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -253,7 +255,7 @@ async function main() {
           data: encodeAddTargetToWhitelist(publicClient, guardDefs, TRANSFER_SELECTOR, token),
         },
       ]),
-      GAS_ENVELOPE.guardConfigBatch,
+      GUARD_BATCH_INNER_GAS,
     );
     const submitter = new GuardController(publicClient, broadcasterWallet, vault, sepolia);
     const res = await submitter.guardConfigBatchRequestAndApprove(signed, { from: broadcaster.address, gas: BATCH_SUBMIT_GAS });
@@ -282,7 +284,7 @@ async function main() {
         grant(AGENT_ROLE, REA, TxAction.SIGN_META_REQUEST_AND_APPROVE, [REA]),
         grant(EngineBlox.BROADCASTER_ROLE, TRANSFER_SELECTOR, TxAction.EXECUTE_META_REQUEST_AND_APPROVE, [REA]),
       ]),
-      GAS_ENVELOPE.roleConfigBatch,
+      ROLE_BATCH_INNER_GAS,
     );
     const submitter = new RuntimeRBAC(publicClient, broadcasterWallet, vault, sepolia);
     const res = await submitter.roleConfigBatchRequestAndApprove(signed, { from: broadcaster.address, gas: BATCH_SUBMIT_GAS });

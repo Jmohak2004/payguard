@@ -6,8 +6,8 @@ import * as defaultSdk from '@bloxchain/sdk';
 
 /** ERC20 transfer(address,uint256) selector; must match the on-chain ERC20_TRANSFER schema. */
 export const ERC20_TRANSFER_SELECTOR = '0xa9059cbb';
-/** Inner gas forwarded by the vault for a token transfer. */
-export const TRANSFER_GAS_LIMIT = 300_000n;
+/** Inner gas forwarded by the vault for a token transfer. Sepolia gas overlay; GAS_ENVELOPE is fork-era (only gas used is charged). */
+export const TRANSFER_GAS_LIMIT = 1_000_000n;
 /** Meta-tx validity window in seconds (the SDK takes a duration, not a timestamp). */
 export const META_TX_DEADLINE_SEC = 3600n;
 /** Gas for the demo force-broadcast that bypasses simulation. */
