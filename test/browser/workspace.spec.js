@@ -1,0 +1,115 @@
+import {expect, test} from '@playwright/test';
+
+async function savePracticeSeller(page, name = 'design-studio.eth') {
+  await page.getByRole('link', {name: 'Sellers', exact: true}).click();
+  await page.getByLabel('Seller ENS name').fill(name);
+  await page.getByRole('checkbox', {name: /confirmed this seller/}).check();
+  await page.getByRole('button', {name: 'Save seller'}).click();
+  await expect(page.getByRole('status')).toContainText('Seller saved');
+  await page.getByRole('link', {name: 'Workspace', exact: true}).click();
+  await page.getByRole('button', {name: 'Use practice invoice'}).click();
+  await expect(page.getByLabel('Invoice text')).toHaveValue(/design-studio/);
+  return JSON.parse(await page.getByLabel('Invoice text').inputValue());
+}
+
+test.beforeEach(async ({page}) => {
+  await page.goto('./');
+  await expect(page.getByRole('heading', {name: 'Invoice workspace.'})).toBeVisible();
+});
+
+test('review, approve, retain receipt and block the same invoice after reload', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const invoice = await savePracticeSeller(page);
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await expect(page.getByRole('heading', {name: /PAY · Ready/})).toBeVisible();
+  await expect(page.locator('#review-result')).toContainText(invoice.address);
+  await page.getByRole('button', {name: 'Approve practice payment'}).click();
+  await expect(page.getByRole('heading', {name: 'Practice payment recorded'})).toBeVisible();
+  await page.getByRole('link', {name: 'View activity'}).click();
+  await expect(page.locator('#history')).toContainText(invoice.number);
+  await page.reload();
+  await expect(page.locator('#history')).toContainText(invoice.number);
+  await page.getByRole('link', {name: 'Workspace', exact: true}).click();
+  await page.getByLabel('Invoice text').fill(JSON.stringify(invoice));
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await expect(page.getByRole('heading', {name: /BLOCK ·/})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('independent selection, recipient checks and spending limits gate approval', async ({page}) => {
+  const invoice = await savePracticeSeller(page);
+  for (const [override, verdict] of [
+    [{seller: 'unverified-studio.eth'}, 'BLOCK'], [{amount: '2'}, 'ASK'],
+    [{address: '0x0011001100110011001100110011001100110011'}, 'BLOCK'],
+  ]) {
+    await page.getByLabel('Invoice text').fill(JSON.stringify({...invoice, ...override}));
+    await page.getByRole('button', {name: 'Verify invoice'}).click();
+    await expect(page.locator('#review-result h3')).toContainText(verdict);
+    await expect(page.getByRole('button', {name: 'Approve practice payment'})).toHaveCount(0);
+  }
+});
+
+test('imported UTF-8 invoice requires review again after any edit', async ({page}) => {
+  const invoice = await savePracticeSeller(page);
+  await page.getByLabel('Import file').setInputFiles({
+    name: 'bill.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(invoice)),
+  });
+  await expect(page.getByRole('status')).toContainText('Invoice imported');
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toBeVisible();
+  await page.getByLabel('Invoice text').fill('not an invoice');
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toHaveCount(0);
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await expect(page.locator('#notice')).toHaveClass('error');
+});
+
+test('changing environment isolates sellers and clears the pending review', async ({page}) => {
+  await savePracticeSeller(page);
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toBeVisible();
+  await page.getByLabel('Environment').selectOption('testnet');
+  await expect(page.getByRole('heading', {name: 'Live testnet environment'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toHaveCount(0);
+  await expect(page.getByLabel('Saved seller')).toHaveValue('');
+  await page.getByRole('link', {name: 'Sellers', exact: true}).click();
+  await expect(page.locator('#directory')).toContainText('Saved seller records will appear here');
+  await page.getByLabel('Environment').selectOption('practice');
+  await expect(page.locator('#directory')).toContainText('design-studio.eth');
+});
+
+test('mobile workspace fits the viewport and independent confirmation is required', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 780});
+  await page.getByRole('button', {name: 'Use practice invoice'}).click();
+  await expect(page.getByRole('heading', {name: 'Saved sellers.'})).toBeVisible();
+  await page.getByLabel('Seller ENS name').fill('unconfirmed.eth');
+  await page.getByRole('button', {name: 'Save seller'}).click();
+  await expect(page.getByRole('checkbox', {name: /confirmed this seller/})).not.toBeChecked();
+  await expect(page.locator('#directory')).not.toContainText('unconfirmed.eth');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('two open tabs cannot approve the same invoice twice', async ({page, context}) => {
+  const invoice = await savePracticeSeller(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.getByLabel('Invoice text').fill(JSON.stringify(invoice));
+  const tabs = [page, other];
+  await Promise.all(tabs.map(tab => tab.getByRole('button', {name: 'Verify invoice'}).click()));
+  await Promise.all(tabs.map(tab => expect(tab.getByRole('button', {name: 'Approve practice payment'})).toBeVisible()));
+  await Promise.all(tabs.map(tab => tab.getByRole('button', {name: 'Approve practice payment'}).click()));
+  await page.getByRole('link', {name: 'Activity', exact: true}).click();
+  await page.reload();
+  await expect(page.getByRole('heading', {name: invoice.seller + ' · ' + invoice.number, exact: true})).toHaveCount(1);
+  await other.close();
+});
+
+test('oversize invoice file is rejected before extraction', async ({page}) => {
+  await page.getByLabel('Import file').setInputFiles({
+    name: 'oversize.txt', mimeType: 'text/plain', buffer: Buffer.alloc(16385, 'a'),
+  });
+  await expect(page.getByRole('status')).toContainText('16 KiB');
+  await expect(page.getByLabel('Invoice text')).toHaveValue('');
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toHaveCount(0);
+});
