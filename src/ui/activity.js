@@ -23,10 +23,24 @@ export function announceVaultResult(live, result) {
     link.target = '_blank';
     link.rel = 'noreferrer';
     live.append(link);
+  } else if (result.status === 'cancelled') {
+    live.append(element('span', 'Vault request cancelled on-chain. '));
+    const link = element('a', 'View on Etherscan →');
+    link.href = result.explorerUrl;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    live.append(link);
   } else if (result.status === 'rejected' && result.id) {
     live.append(element('span', 'Vault request rejected and recorded.'));
   } else if (result.status === 'pending_approval') {
-    live.append(element('span', 'Stored for owner approval.'));
+    live.append(element('span', 'Requested on-chain. It will appear under Vault approvals in Activity. '));
+    if (result.explorerUrl) {
+      const link = element('a', 'View request on Etherscan →');
+      link.href = result.explorerUrl;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      live.append(link);
+    }
   } else {
     live.append(element('span', result.message || result.error || 'The vault could not complete this request. '));
     if (result.hint) live.append(element('span', result.hint));
@@ -36,7 +50,7 @@ export function announceVaultResult(live, result) {
 export function renderVaultRequests(host, requests, decide) {
   host.replaceChildren();
   host.append(element('h2', 'Vault approvals'));
-  host.append(element('p', 'Agent-signed transfers waiting for a human broadcast from the Bloxchain vault.', 'meta'));
+  host.append(element('p', 'On-chain time-lock requests waiting for an owner approve or cancel from the Bloxchain vault.', 'meta'));
   const live = element('p', '', 'meta');
   live.id = 'vault-result';
   live.setAttribute('aria-live', 'polite');
@@ -45,11 +59,18 @@ export function renderVaultRequests(host, requests, decide) {
     return live;
   }
   for (const request of requests) {
+    const label = (request.seller ? request.seller + ' · ' : '') + request.amount;
     const row = element('article', undefined, 'activity-row');
-    row.append(element('h3', request.seller + ' · ' + request.amount));
-    row.append(fields([['Recipient', request.to], ['Reasons', (request.reasons || []).join(' ')]]));
-    const approve = button('Approve ' + request.seller + ' vault request', event => decide(request.id, 'approve', event.currentTarget, live));
-    const reject = button('Reject ' + request.seller + ' vault request', event => decide(request.id, 'reject', event.currentTarget, live));
+    row.append(element('h3', '#' + request.txId + ' · ' + label));
+    row.append(fields([
+      ['Recipient', request.to],
+      ['Requester', request.requester ?? 'Unknown'],
+      ['Release time', Number(request.releaseTime) > 0 ? dateText(Number(request.releaseTime) * 1000) : 'Unknown time'],
+      ['Reasons', (request.reasons || []).join(' ')],
+    ]));
+    row.append(element('p', 'Pending on-chain in the Bloxchain vault.', 'meta'));
+    const approve = button('Approve ' + label + ' vault request', event => decide(request.id, 'approve', event.currentTarget, live));
+    const reject = button('Reject (cancel on-chain) ' + label + ' vault request', event => decide(request.id, 'reject', event.currentTarget, live));
     row.append(approve, reject);
     host.append(row);
   }

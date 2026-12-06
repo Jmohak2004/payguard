@@ -11,7 +11,14 @@ function vaultResult(host, result) {
     link.rel = 'noreferrer';
     host.append(link);
   } else if (result.status === 'pending_approval') {
-    host.append(element('p', 'Stored for owner approval. It will appear under Vault approvals in Activity.'));
+    host.append(element('p', 'Requested on-chain (tx #' + (result.txId ?? result.id ?? '?') + '). It will appear under Vault approvals in Activity.'));
+    if (result.explorerUrl) {
+      const link = element('a', 'View request on Etherscan →');
+      link.href = result.explorerUrl;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      host.append(link);
+    }
   } else if (result.status === 'blocked') {
     host.append(element('p', result.reason || 'Blocked invoices never touch the chain.'));
   } else {
