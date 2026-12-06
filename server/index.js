@@ -6,7 +6,7 @@ import { createUniswap } from './uniswap.js';
 import { createVaultService } from './vault/service.js';
 import { vaultEnabled } from './vault/config.js';
 import { ServiceError } from './errors.js';
-import { checkHost, localOrigin, session } from './session.js';
+import { checkDemoToken, checkHost, isPublicMode, localOrigin, session } from './session.js';
 import { serveStatic } from './static.js';
 
 async function readBody(req) {
@@ -59,12 +59,13 @@ export function createRelay({ env = process.env, fetcher = fetch, connectAudit,
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     try {
-      checkHost(req, env.PAYGUARD_UI_ORIGIN);
+      checkHost(req, env.PAYGUARD_UI_ORIGIN, env);
       const path = new URL(req.url, 'http://localhost').pathname;
       if (path === '/api/status' && req.method === 'GET') {
-        const { csrfToken } = session(req, res, true);
+        const { csrfToken } = session(req, res, true, env);
         return json(res, 200, { extraction: Boolean(env.OPENAI_API_KEY), uniswap: Boolean(env.UNISWAP_API_KEY),
-          audit: auditReady(env), vault: vaultEnabled(env), csrfToken });
+          audit: auditReady(env), vault: vaultEnabled(env), csrfToken,
+          publicDemo: isPublicMode(env), demoToken: Boolean(env.DEMO_ADMIN_TOKEN) });
       }
       if (!path.startsWith('/api/')) {
         if (!['GET', 'HEAD'].includes(req.method)) throw new ServiceError(405, 'Method unavailable.');
@@ -72,7 +73,8 @@ export function createRelay({ env = process.env, fetcher = fetch, connectAudit,
       }
       if (!routes.has(path)) throw new ServiceError(404, 'Unknown route.');
       if (req.method !== 'POST') throw new ServiceError(405, 'Use POST for this operation.');
-      const { id } = session(req, res);
+      checkDemoToken(req, path, env);
+      const { id } = session(req, res, false, env);
       if (Date.now() >= reset) { started = 0; reset = Date.now() + 60_000; }
       if (started >= 40 || active >= 6) throw new ServiceError(429, 'Relay busy. Try again shortly.');
       started++;
@@ -80,8 +82,11 @@ export function createRelay({ env = process.env, fetcher = fetch, connectAudit,
       try { json(res, 200, await routes.get(path)(await readBody(req), id)); }
       finally { active--; }
     } catch (error) {
-      if (!res.headersSent && !res.destroyed) json(res, error instanceof ServiceError ? error.status : 500,
-        { error: error instanceof ServiceError ? error.message : 'Local relay could not complete this request.' });
+      if (!res.headersSent && !res.destroyed) {
+        const body = { error: error instanceof ServiceError ? error.message : 'Local relay could not complete this request.' };
+        if (error instanceof ServiceError && error.code) body.code = error.code;
+        json(res, error instanceof ServiceError ? error.status : 500, body);
+      }
     }
   });
   return server;

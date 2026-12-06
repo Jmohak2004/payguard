@@ -1,7 +1,8 @@
 export class ServiceError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    if (code !== undefined) this.code = code;
   }
 }
 
