@@ -13,6 +13,10 @@
  *                                   the strict-simulation rejection; with --broadcast it
  *                                   force-broadcasts once for a red on-chain "Fail" tx.
  *   status                          vault balances + role/whitelist readout.
+ *   request <to> <amount>          agent requests an on-chain time-locked transfer (needs owner approve).
+ *   pending                         list pending on-chain time-lock transfer requests.
+ *   approve <txId>                  owner signs + broadcaster submits the approve meta-tx.
+ *   cancel <txId>                   owner signs + broadcaster submits the cancel meta-tx.
  *
  * Amounts are human token units ("1.5" = 1.5 tokens). Never prints private keys.
  * Failures go through explainVaultError.
@@ -37,10 +41,14 @@ function fail(message) {
 }
 
 function usage() {
-  console.log('usage: node --env-file-if-exists=.env scripts/vault-demo.js <pay|offpolicy|status> [...]');
+  console.log('usage: node --env-file-if-exists=.env scripts/vault-demo.js <pay|offpolicy|status|request|pending|approve|cancel> [...]');
   console.log('  pay <to> <amount>               allowed VAULT_TOKEN transfer, agent signs + broadcaster executes');
   console.log('  offpolicy <to> <amount> [--broadcast]   non-whitelisted token transfer the chain must reject');
   console.log('  status                          balances + role/whitelist readout');
+  console.log('  request <to> <amount>          agent requests an on-chain time-locked transfer');
+  console.log('  pending                         list pending on-chain transfer requests');
+  console.log('  approve <txId>                  owner-signed approve meta-tx, broadcaster submits');
+  console.log('  cancel <txId>                   owner-signed cancel meta-tx, broadcaster submits');
 }
 
 /** Parse a human token amount ("10", "2.5") into base units. Fails closed. */
@@ -196,6 +204,77 @@ async function cmdStatus() {
   }
 }
 
+function requireTxId(raw) {
+  if (typeof raw !== 'string' || !/^\d{1,30}$/.test(raw)) fail('a decimal on-chain transaction id is required (got "' + (raw ?? '') + '").');
+  return raw;
+}
+
+async function cmdRequest(to, amountText) {
+  if (!ADDRESS_RE.test(to ?? '')) fail('request needs a 0x recipient address: request <to> <amount>.');
+  const config = loadConfig();
+  if (!config.vaultAddress) fail('VAULT_ADDRESS is not set. Run scripts/vault-setup.js first, then add the printed VAULT_ADDRESS= line to .env.');
+  const amount = parseHumanAmount(amountText, config.tokenDecimals);
+  const client = createVaultClient({ config });
+  try {
+    const created = await client.requestTransfer({ to, amount });
+    console.log(`vault-demo: agent requested on-chain transfer #${created.txId} (${formatHuman(amount, config.tokenDecimals)} to ${to}).`);
+    console.log(`vault-demo: request tx: ${created.explorerUrl}`);
+    console.log('vault-demo: an owner approve (vault-demo approve) or cancel (vault-demo cancel) decides it.');
+  } catch (err) {
+    const explained = explainVaultError(err);
+    fail(`request failed [${explained.errorName}]: ${explained.message} Hint: ${explained.hint}`);
+  }
+}
+
+async function cmdPending() {
+  const config = loadConfig();
+  if (!config.vaultAddress) fail('VAULT_ADDRESS is not set. Run scripts/vault-setup.js first, then add the printed VAULT_ADDRESS= line to .env.');
+  const client = createVaultClient({ config });
+  let requests;
+  try {
+    requests = await client.listPendingRequests();
+  } catch (err) {
+    const explained = explainVaultError(err);
+    fail(`pending read failed [${explained.errorName}]: ${explained.message} Hint: ${explained.hint}`);
+  }
+  if (!requests.length) {
+    console.log('vault-demo: no pending on-chain transfer requests.');
+    return;
+  }
+  for (const request of requests) {
+    const release = new Date(Number(request.releaseTime) * 1000).toISOString();
+    console.log(`vault-demo: #${request.txId} ${formatHuman(request.amount, config.tokenDecimals)} to ${request.to} (release ${release}, requester ${request.requester})`);
+  }
+}
+
+async function cmdApprove(txId) {
+  const id = requireTxId(txId);
+  const config = loadConfig();
+  if (!config.vaultAddress) fail('VAULT_ADDRESS is not set. Run scripts/vault-setup.js first, then add the printed VAULT_ADDRESS= line to .env.');
+  const client = createVaultClient({ config });
+  try {
+    const result = await client.approveRequest(id);
+    console.log(`vault-demo: approved on-chain request #${result.txId}: ${result.explorerUrl}`);
+  } catch (err) {
+    const explained = explainVaultError(err);
+    fail(`approve failed [${explained.errorName}]: ${explained.message} Hint: ${explained.hint}`);
+  }
+}
+
+async function cmdCancel(txId) {
+  const id = requireTxId(txId);
+  const config = loadConfig();
+  if (!config.vaultAddress) fail('VAULT_ADDRESS is not set. Run scripts/vault-setup.js first, then add the printed VAULT_ADDRESS= line to .env.');
+  const client = createVaultClient({ config });
+  try {
+    const result = await client.cancelRequest(id);
+    console.log(`vault-demo: cancelled on-chain request #${result.txId}: ${result.explorerUrl}`);
+  } catch (err) {
+    const explained = explainVaultError(err);
+    fail(`cancel failed [${explained.errorName}]: ${explained.message} Hint: ${explained.hint}`);
+  }
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === 'pay') {
@@ -204,6 +283,14 @@ async function main() {
     await cmdOffpolicy(rest[0], rest[1], rest.includes('--broadcast'));
   } else if (cmd === 'status') {
     await cmdStatus();
+  } else if (cmd === 'request') {
+    await cmdRequest(rest[0], rest[1]);
+  } else if (cmd === 'pending') {
+    await cmdPending();
+  } else if (cmd === 'approve') {
+    await cmdApprove(rest[0]);
+  } else if (cmd === 'cancel') {
+    await cmdCancel(rest[0]);
   } else {
     usage();
     process.exit(cmd === undefined ? 0 : 1);
