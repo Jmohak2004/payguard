@@ -1,0 +1,173 @@
+import './theme.css';
+import {createDesk} from '../desk.js';
+import {byId, fields, note, showView} from './elements.js';
+import {chosenContact, renderContacts} from './contacts.js';
+import {renderActivity} from './activity.js';
+import {renderReceipt, renderReview} from './review.js';
+
+let desk;
+let snapshot;
+let mode = 'practice';
+let busy = false;
+
+async function refresh() {
+  const currentDesk = desk;
+  const latest = await currentDesk.snapshot();
+  if (desk !== currentDesk) return;
+  snapshot = latest;
+  renderContacts(snapshot.contacts);
+  renderActivity(snapshot, mode, (id, hash) => perform(async () => {
+    const payment = await desk.reconcile(id, hash);
+    await refresh();
+    note('Payment status updated to ' + payment.status + '.');
+  }), digest => perform(async () => {
+    await desk.anchor(digest);
+    await refresh();
+    note('Audit digest anchored to Hedera Consensus Service.');
+  }));
+}
+
+async function perform(action) {
+  if (busy) return;
+  busy = true;
+  const controls = [...document.querySelectorAll('button, select, input, textarea')].filter(node => !node.disabled);
+  controls.forEach(node => { node.disabled = true; });
+  note('');
+  try {
+    await action();
+  } catch (error) {
+    note(error instanceof Error ? error.message : 'The operation could not be completed.', true);
+  } finally {
+    controls.forEach(node => { node.disabled = false; });
+    busy = false;
+  }
+}
+
+function clearReview() {
+  byId('review-result').replaceChildren();
+}
+
+async function selectMode(next) {
+  const nextDesk = await createDesk(next);
+  const nextSnapshot = await nextDesk.snapshot();
+  desk = nextDesk;
+  snapshot = nextSnapshot;
+  mode = next;
+  const isPractice = mode === 'practice';
+  byId('mode').value = mode;
+  byId('review-form').reset();
+  byId('contact-form').reset();
+  byId('agent-form').reset();
+  byId('agent-info').replaceChildren();
+  byId('example').hidden = !isPractice;
+  byId('agent-card').hidden = isPractice;
+  byId('model-control').hidden = isPractice;
+  byId('env-title').textContent = isPractice ? 'Practice environment' : 'Live testnet environment';
+  byId('env-note').textContent = isPractice
+    ? 'Payments are simulated in this browser. You can try the full flow without connecting a wallet.'
+    : 'Seller records are resolved live. Your testnet wallet signs transactions after you approve.';
+  byId('file-hint').textContent = 'TXT or JSON · 16 KiB max';
+  clearReview();
+  await refresh();
+}
+
+byId('mode').addEventListener('change', event => {
+  const next = event.target.value;
+  perform(async () => {
+    try {
+      await selectMode(next);
+    } finally {
+      byId('mode').value = mode;
+    }
+  });
+});
+
+byId('contact-form').addEventListener('submit', event => {
+  event.preventDefault();
+  perform(async () => {
+    await desk.saveContact({
+      name: byId('ens').value.trim(), chainId: Number(byId('chain').value),
+      token: byId('token').value.trim(), limit: byId('limit').value.trim(), confirmed: byId('confirmed').checked,
+    });
+    clearReview();
+    await refresh();
+    byId('confirmed').checked = false;
+    note('Seller saved. Select the seller in the invoice workspace to start verification.');
+  });
+});
+
+byId('example').addEventListener('click', () => perform(async () => {
+  const contact = chosenContact(snapshot.contacts);
+  if (!contact) {
+    location.hash = snapshot.contacts.length ? 'workspace' : 'sellers';
+    note(snapshot.contacts.length ? 'Choose a saved seller to generate a practice invoice.' : 'Save a practice seller, then use a practice invoice in the workspace.');
+    return;
+  }
+  byId('invoice').value = await desk.sample(contact);
+  byId('file-hint').textContent = 'Practice invoice loaded';
+  clearReview();
+}));
+
+byId('upload').addEventListener('change', event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  perform(async () => {
+    clearReview();
+    if (!/\.(txt|json)$/i.test(file.name) || file.size > 16384) throw new Error('Choose a TXT or JSON file of 16 KiB or less.');
+    const decoder = new TextDecoder('utf-8', {fatal: true});
+    byId('invoice').value = decoder.decode(await file.arrayBuffer());
+    byId('file-hint').textContent = file.name;
+    byId('upload').value = '';
+    note('Invoice imported for review.');
+  });
+});
+
+byId('review-form').addEventListener('input', clearReview);
+byId('review-form').addEventListener('submit', event => {
+  event.preventDefault();
+  perform(async () => {
+    clearReview();
+    const invoice = await desk.extract(byId('invoice').value, byId('model').checked);
+    const contact = chosenContact(snapshot.contacts);
+    const result = await desk.review(invoice, contact ?? null);
+    await refresh();
+    renderReview(invoice, result, mode, approve);
+  });
+});
+
+function approve(id) {
+  return perform(async () => {
+    clearReview();
+    try {
+      const payment = await desk.approve(id);
+      renderReceipt(payment, mode);
+    } finally {
+      await refresh();
+    }
+  });
+}
+
+byId('agent-form').addEventListener('submit', event => {
+  event.preventDefault();
+  perform(async () => {
+    byId('agent-info').replaceChildren();
+    const identity = await desk.agent(byId('agent').value.trim());
+    byId('agent-info').append(fields([['Agent context', identity.context], ['Web endpoint', identity.endpoint]]));
+  });
+});
+
+window.addEventListener('hashchange', () => {
+  showView();
+  if (desk && !busy && (location.hash === '#activity' || location.hash === '#sellers')) {
+    refresh().catch(error => note(error.message, true));
+  }
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && desk) perform(async () => {
+    clearReview();
+    await refresh();
+  });
+});
+
+showView(false);
+perform(() => selectMode('practice'));
