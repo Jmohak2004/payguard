@@ -75,10 +75,12 @@ function checkTxId(id) {
 }
 
 /**
- * @param {{env?: NodeJS.ProcessEnv, client?: any, pending?: any}} [options]
+ * @param {{env?: NodeJS.ProcessEnv, client?: any, pending?: any, readRetries?: number, readDelayMs?: number}} [options]
  * The client and metadata store are injectable so tests can mock the chain.
+ * readRetries is the number of extra pending-list re-reads when an id is
+ * missing (default 4); readDelayMs is the delay between re-reads (default 1500).
  */
-export function createVaultService({ env = process.env, client, pending } = {}) {
+export function createVaultService({ env = process.env, client, pending, readRetries = 4, readDelayMs = 1500 } = {}) {
   const store = pending ?? createPendingStore({ env });
   // In-process per-id decision lock: a second concurrent approve or reject of
   // the same on-chain id is refused before any chain call, so one request is
@@ -95,6 +97,18 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
 
   function requireEnabled() {
     if (!vaultEnabled(env)) throw new ServiceError(503, 'The Bloxchain vault is not configured.');
+  }
+
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  /** Re-read the pending list when a fresh request may not be visible yet on a load-balanced RPC. */
+  async function findOpenRequest(agent, txId) {
+    for (let attempt = 0; ; attempt += 1) {
+      const open = await pendingWithMetadata(agent);
+      if (open.some(entry => entry.txId === txId)) return open;
+      if (attempt >= readRetries) return open;
+      await delay(readDelayMs);
+    }
   }
 
   /** Chain pending ids joined with display metadata (stale metadata is pruned). */
@@ -199,7 +213,7 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
       deciding.add(body.id);
       try {
         const agent = chain();
-        const open = await pendingWithMetadata(agent);
+        const open = await findOpenRequest(agent, body.id);
         if (!open.some(entry => entry.txId === body.id)) {
           throw new ServiceError(409, 'This vault request is already resolved.');
         }
@@ -231,7 +245,7 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
       deciding.add(body.id);
       try {
         const agent = chain();
-        const open = await pendingWithMetadata(agent);
+        const open = await findOpenRequest(agent, body.id);
         if (!open.some(entry => entry.txId === body.id)) {
           throw new ServiceError(409, 'This vault request is already resolved.');
         }

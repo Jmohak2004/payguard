@@ -271,6 +271,71 @@ test('a submit-time broadcast failure returns a generic explained rejection', as
   assert.match(result.hint, /human/);
 });
 
+test('approve retries a stale pending read and proceeds when the id appears', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-stale-ok', amount: '6' }));
+  const realList = chain.listPendingRequests.bind(chain);
+  let reads = 0;
+  chain.listPendingRequests = async () => {
+    reads += 1;
+    if (reads === 1) return [];
+    return realList();
+  };
+  const dir = await mkdtemp(join(tmpdir(), 'payguard-vault-retry-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const pending = createPendingStore({ env: ENABLED, dir });
+  const retrying = createVaultService({ env: { ...ENABLED }, client: chain, pending, readRetries: 4, readDelayMs: 0 });
+  const approved = await retrying.approve({ id });
+  assert.equal(approved.status, 'approved');
+  assert.deepEqual(chain.calls.approve, [id]);
+  assert.equal(reads, 2);
+});
+
+test('reject retries a stale pending read and proceeds when the id appears', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-stale-reject', amount: '6' }));
+  const realList = chain.listPendingRequests.bind(chain);
+  let reads = 0;
+  chain.listPendingRequests = async () => {
+    reads += 1;
+    if (reads === 1) return [];
+    return realList();
+  };
+  const dir = await mkdtemp(join(tmpdir(), 'payguard-vault-retry-reject-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const retrying = createVaultService({
+    env: { ...ENABLED },
+    client: chain,
+    pending: createPendingStore({ env: ENABLED, dir }),
+    readRetries: 4,
+    readDelayMs: 0,
+  });
+  const cancelled = await retrying.reject({ id });
+  assert.equal(cancelled.status, 'cancelled');
+  assert.deepEqual(chain.calls.cancel, [id]);
+  assert.equal(reads, 2);
+});
+
+test('approve and reject return 409 after the configured read attempts', async t => {
+  const chain = fakeChain();
+  const dir = await mkdtemp(join(tmpdir(), 'payguard-vault-never-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const retrying = createVaultService({
+    env: { ...ENABLED },
+    client: chain,
+    pending: createPendingStore({ env: ENABLED, dir }),
+    readRetries: 2,
+    readDelayMs: 0,
+  });
+  await assert.rejects(retrying.approve({ id: '4242' }), /already resolved/);
+  assert.equal(chain.calls.list, 3);
+  await assert.rejects(retrying.reject({ id: '4242' }), /already resolved/);
+  assert.equal(chain.calls.list, 6);
+  assert.deepEqual([chain.calls.approve.length, chain.calls.cancel.length], [0, 0]);
+});
+
 test('a disabled vault refuses service calls and reports itself off', async t => {
   // This sandbox denies listening sockets, so the relay HTTP layer
   // (/api/status vault:false, vault routes 503) is not exercised here.
