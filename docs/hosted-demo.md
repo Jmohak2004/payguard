@@ -1,5 +1,7 @@
 # Hosted demo (Vercel)
 
+Live URL: [https://payguard-pied.vercel.app](https://payguard-pied.vercel.app) (landing page). The invoice workspace is at [https://payguard-pied.vercel.app/app/](https://payguard-pied.vercel.app/app/). Locally, `npm run build && npm start` serves the same split at http://127.0.0.1:8787/ and http://127.0.0.1:8787/app/.
+
 Public Sepolia-only demo: static `dist/` plus one Node serverless function
 (`api/index.js`) running the existing relay. Vercel serves static files
 itself; the function only handles `/api/*` via a rewrite that keeps the
