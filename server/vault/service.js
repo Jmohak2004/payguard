@@ -1,4 +1,4 @@
-/** Vault decision service: routes PayGuard decisions to agent-signed meta-tx. Server only. */
+/** Vault decision service: PayGuard decisions backed by on-chain time-lock requests. Server only. */
 import { readVaultConfig, vaultEnabled, DEFAULT_VAULT_TOKEN } from './config.js';
 import { createVaultClient } from './client.js';
 import { explainVaultError } from './errors.js';
@@ -8,6 +8,7 @@ import { routeDecision } from '../../src/core/vault-route.js';
 import { decimal, units } from '../../src/core/inputs.js';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const TXID_RE = /^\d{1,30}$/;
 const AUTO_LIMIT_DEFAULT = '5';
 const TOKEN_DECIMALS_DEFAULT = 6;
 
@@ -34,6 +35,16 @@ function baseUnits(amount, tokenDecimals) {
   }
 }
 
+/** Render base-unit text in human token units (no bigints, no float math). */
+function tokenUnits(base, tokenDecimals) {
+  if (typeof base !== 'string' || !/^\d+$/.test(base)) throw new ServiceError(503, 'The vault returned an unreadable amount.');
+  if (tokenDecimals === 0) return base.replace(/^0+(?=\d)/, '') || '0';
+  const padded = base.padStart(tokenDecimals + 1, '0');
+  const whole = padded.slice(0, -tokenDecimals).replace(/^0+(?=\d)/, '') || '0';
+  const frac = padded.slice(-tokenDecimals).replace(/0+$/, '');
+  return frac === '' ? whole : `${whole}.${frac}`;
+}
+
 function checkSubmit(env, body, tokenDecimals) {
   requireFields(body, ['decision', 'invoiceKey', 'seller', 'to', 'amount', 'reasons']);
   if (typeof body.invoiceKey !== 'string' || !body.invoiceKey || body.invoiceKey.length > 200) {
@@ -57,15 +68,29 @@ function checkSubmit(env, body, tokenDecimals) {
   return route;
 }
 
+function checkTxId(id) {
+  if (typeof id !== 'string' || !TXID_RE.test(id)) {
+    throw new ServiceError(400, 'A vault request id must be a decimal on-chain transaction id.');
+  }
+}
+
 /**
- * @param {{env?: NodeJS.ProcessEnv, client?: any, pending?: any}} [options]
- * The client and pending store are injectable so tests can mock the chain.
+ * @param {{env?: NodeJS.ProcessEnv, client?: any, pending?: any, readRetries?: number, readDelayMs?: number}} [options]
+ * The client and metadata store are injectable so tests can mock the chain.
+ * readRetries is the number of extra pending-list re-reads when an id is
+ * missing (default 4); readDelayMs is the delay between re-reads (default 1500).
  */
-export function createVaultService({ env = process.env, client, pending } = {}) {
+export function createVaultService({ env = process.env, client, pending, readRetries = 4, readDelayMs = 1500 } = {}) {
   const store = pending ?? createPendingStore({ env });
-  // In-process per-id approval lock: a second concurrent approve of the same
-  // id is refused before any chain call, so one request broadcasts at most once.
-  const approving = new Set();
+  // In-process per-id decision lock: a second concurrent approve or reject of
+  // the same on-chain id is refused before any chain call, so one request is
+  // decided at most once.
+  const deciding = new Set();
+  // Ids this service instance decided (approved/cancelled) with their
+  // outcome. A stale load-balanced RPC read can still list a decided id as
+  // pending, so list() filters these out. Entries persist for the life of
+  // the service (including across the deciding-lock release).
+  const decided = new Map();
   let liveClient;
 
   function chain() {
@@ -77,6 +102,48 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
 
   function requireEnabled() {
     if (!vaultEnabled(env)) throw new ServiceError(503, 'The Bloxchain vault is not configured.');
+  }
+
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  /** Re-read the pending list when a fresh request may not be visible yet on a load-balanced RPC. */
+  async function findOpenRequest(agent, txId) {
+    for (let attempt = 0; ; attempt += 1) {
+      const open = await pendingWithMetadata(agent);
+      if (open.some(entry => entry.txId === txId)) return open;
+      if (attempt >= readRetries) return open;
+      await delay(readDelayMs);
+    }
+  }
+
+  /**
+   * Chain pending ids joined with display metadata. Never prunes metadata
+   * on a missing read: a single (possibly stale, load-balanced RPC) pending
+   * read must not delete local display details. Metadata is only dropped by
+   * approve()/reject() after this service itself decided the id. Ids this
+   * service decided are filtered out so a stale RPC read cannot resurrect
+   * them as pending.
+   */
+  async function pendingWithMetadata(agent) {
+    const [onchain, metadata] = await Promise.all([agent.listPendingRequests(), store.list()]);
+    const byTxId = new Map(metadata.map(entry => [entry.txId, entry]));
+    const tokenDecimals = tokenDecimalsOf(env);
+    return onchain.filter(entry => !decided.has(entry.txId)).map(entry => {
+      const meta = byTxId.get(entry.txId);
+      return {
+        id: entry.txId,
+        txId: entry.txId,
+        to: entry.to,
+        amount: tokenUnits(entry.amount, tokenDecimals),
+        amountBaseUnits: entry.amount,
+        releaseTime: entry.releaseTime,
+        requester: entry.requester,
+        invoiceKey: meta?.invoiceKey,
+        seller: meta?.seller,
+        reasons: meta?.reasons ?? [],
+        status: 'pending',
+      };
+    });
   }
 
   return {
@@ -110,19 +177,30 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
           return explainVaultError(error);
         }
       }
-      const duplicate = (await store.list()).find(entry => entry.invoiceKey === body.invoiceKey && entry.status === 'pending');
-      if (duplicate) return { status: 'pending_approval', id: duplicate.id, reason: route.reason };
+      // ASK / over-limit PAY: the chain holds the request. Refuse a second
+      // still-pending on-chain request for the same invoice key.
+      const open = await pendingWithMetadata(agent);
+      if (open.some(entry => entry.invoiceKey === body.invoiceKey)) {
+        throw new ServiceError(409, 'This invoice already has a pending on-chain vault request.');
+      }
       try {
-        const signed = await agent.signTransfer({ to: body.to, amount: base });
-        const stored = await store.create({
+        const created = await agent.requestTransfer({ to: body.to, amount: base });
+        await store.create({
+          txId: created.txId,
           invoiceKey: body.invoiceKey,
           seller: body.seller,
           to: body.to,
           amount: body.amount,
           reasons: body.reasons,
-          signedJson: agent.serializeSigned(signed),
         });
-        return { status: 'pending_approval', id: stored.id, reason: route.reason };
+        return {
+          status: 'pending_approval',
+          id: created.txId,
+          txId: created.txId,
+          txHash: String(created.txHash),
+          explorerUrl: String(created.explorerUrl),
+          reason: route.reason,
+        };
       } catch (error) {
         if (error instanceof ServiceError) throw error;
         return explainVaultError(error);
@@ -130,55 +208,80 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
     },
 
     /**
-     * Human approval: the agent re-signs the same transfer (same to/amount/token)
-     * fresh — the request-time signature may be past its META_TX_DEADLINE_SEC
-     * window — and the relay broadcasts the fresh signature. The stored
-     * request-time signature is kept as proof the agent asked; the resolved
-     * record carries both broadcast outputs (txHash, explorerUrl) as text.
+     * Human approval: the owner signs an approve meta-tx for the on-chain
+     * record and the broadcaster submits it (bypassing the releaseTime wait).
      */
     async approve(body) {
       requireEnabled();
       requireFields(body, ['id']);
-      if (approving.has(body.id)) throw new ServiceError(409, 'This vault request is already being approved.');
-      approving.add(body.id);
+      checkTxId(body.id);
+      if (decided.has(body.id)) throw new ServiceError(409, 'This vault request is already resolved.');
+      if (deciding.has(body.id)) throw new ServiceError(409, 'This vault request is already being decided.');
+      deciding.add(body.id);
       try {
-        const record = await store.get(body.id);
-        if (!record || record.status !== 'pending') throw new ServiceError(409, 'This vault request is already resolved.');
         const agent = chain();
-        let fresh;
-        try {
-          fresh = await agent.signTransfer({ to: record.to, amount: baseUnits(record.amount, tokenDecimalsOf(env)) });
-        } catch (error) {
-          if (error instanceof ServiceError) throw error;
-          return { ...explainVaultError(error), id: record.id };
+        const open = await findOpenRequest(agent, body.id);
+        if (!open.some(entry => entry.txId === body.id)) {
+          throw new ServiceError(409, 'This vault request is already resolved.');
         }
         try {
-          const result = await agent.broadcast(fresh);
-          const resolved = await store.resolve(record.id, 'approved',
-            { txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) });
-          return { status: 'approved', id: resolved.id, txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) };
+          const result = await agent.approveRequest(body.id);
+          decided.set(body.id, 'approved');
+          await store.remove(body.id).catch(() => {});
+          return {
+            status: 'approved',
+            id: result.txId,
+            txId: result.txId,
+            txHash: String(result.txHash),
+            explorerUrl: String(result.explorerUrl),
+          };
         } catch (error) {
           if (error instanceof ServiceError) throw error;
-          return { ...explainVaultError(error), id: record.id };
+          return { ...explainVaultError(error), id: body.id };
         }
       } finally {
-        approving.delete(body.id);
+        deciding.delete(body.id);
       }
     },
 
-    /** Human rejection: recorded, no chain call. */
+    /** Human rejection: cancels the on-chain time-lock record via owner-signed meta-tx. */
     async reject(body) {
       requireEnabled();
       requireFields(body, ['id']);
-      const record = await store.get(body.id);
-      if (!record || record.status !== 'pending') throw new ServiceError(409, 'This vault request is already resolved.');
-      const resolved = await store.resolve(record.id, 'rejected', {});
-      return { status: 'rejected', id: resolved.id };
+      checkTxId(body.id);
+      if (decided.has(body.id)) throw new ServiceError(409, 'This vault request is already resolved.');
+      if (deciding.has(body.id)) throw new ServiceError(409, 'This vault request is already being decided.');
+      deciding.add(body.id);
+      try {
+        const agent = chain();
+        const open = await findOpenRequest(agent, body.id);
+        if (!open.some(entry => entry.txId === body.id)) {
+          throw new ServiceError(409, 'This vault request is already resolved.');
+        }
+        try {
+          const result = await agent.cancelRequest(body.id);
+          decided.set(body.id, 'cancelled');
+          await store.remove(body.id).catch(() => {});
+          return {
+            status: 'cancelled',
+            id: result.txId,
+            txId: result.txId,
+            txHash: String(result.txHash),
+            explorerUrl: String(result.explorerUrl),
+          };
+        } catch (error) {
+          if (error instanceof ServiceError) throw error;
+          return { ...explainVaultError(error), id: body.id };
+        }
+      } finally {
+        deciding.delete(body.id);
+      }
     },
 
+    /** Pending on-chain requests with display metadata; the chain is the source of truth. */
     async list() {
       requireEnabled();
-      return store.list();
+      return pendingWithMetadata(chain());
     },
   };
 }

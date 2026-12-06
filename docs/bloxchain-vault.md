@@ -15,16 +15,16 @@ flowchart LR
   P -- "human Approve in Activity" --> B
 ```
 
-PAY at or under the auto-limit: the agent signs and the relay broadcasts immediately. ASK (or PAY above the limit): the agent signs, the relay stores the request, and a human approves in Activity before the broadcaster submits. BLOCK never touches the chain.
+PAY at or under the auto-limit executes from the governed vault: the agent signs a USDC transfer meta-tx and the broadcaster submits it. ASK (or PAY above the limit): the agent calls `executeWithTimeLock` itself, which creates a PENDING record on the vault with a 24h time lock. Owner Approve is an owner-signed `approveTimeLockExecutionWithMetaTx` submitted by the broadcaster — the meta-tx path executes the transfer immediately and skips the 24h wait. Owner Reject is an owner-signed `cancelTimeLockExecutionWithMetaTx` submitted by the broadcaster. The pending list is read from the vault (`getPendingTransactions` / `getTransaction`), so it survives relay restarts. BLOCK never touches the chain.
 
 ## Roles
 
 | Role | Key | Grants |
 | --- | --- | --- |
-| Owner | `OWNER_PRIVATE_KEY` | `OWNER_ROLE`; mints the account, signs setup batches. Setup only; the relay never needs it. |
-| Broadcaster | `BROADCASTER_PRIVATE_KEY` | `BROADCASTER_ROLE`; `EXECUTE_META_REQUEST_AND_APPROVE` on `ERC20_TRANSFER` (0xa9059cbb) with handler 0xde0df793. Submits config batches and broadcasts. Pays gas. |
+| Owner | `OWNER_PRIVATE_KEY` | `OWNER_ROLE`; mints the account, signs setup batches. Holds `SIGN_META_APPROVE` and `SIGN_META_CANCEL` for time-lock approve/cancel meta-tx. The relay holds the owner key as a local trusted operator so a human click in Activity can sign the approval/cancel. |
+| Broadcaster | `BROADCASTER_PRIVATE_KEY` | `BROADCASTER_ROLE`; `EXECUTE_META_REQUEST_AND_APPROVE` on `ERC20_TRANSFER` (0xa9059cbb) with handler 0xde0df793, plus `EXECUTE_META_APPROVE` and `EXECUTE_META_CANCEL` for time-lock meta-tx. Submits config batches and broadcasts. Pays gas. |
 | Recovery | `RECOVERY_ADDRESS` | Break-glass address set at mint. No runtime grants. |
-| AGENT_SIGNER | `AGENT_PRIVATE_KEY` | Custom role: `SIGN_META_REQUEST_AND_APPROVE` on `ERC20_TRANSFER` with handler 0xde0df793, plus the gate grant on selector 0xde0df793 with `handlerForSelectors: [0xde0df793]`. Signs only. |
+| AGENT_SIGNER | `AGENT_PRIVATE_KEY` | Custom role: `SIGN_META_REQUEST_AND_APPROVE` on `ERC20_TRANSFER` with handler 0xde0df793, plus the gate grant on selector 0xde0df793 with `handlerForSelectors: [0xde0df793]`, plus `EXECUTE_TIME_DELAY_REQUEST` on `ERC20_TRANSFER` and on `executeWithTimeLock` so the agent can create PENDING time-lock requests itself. Signs and requests only; cannot approve or cancel. |
 
 The agent never holds Broadcaster or Owner. Without the gate grant every agent-signed call reverts with `SignerNotAuthorized`.
 
@@ -34,8 +34,8 @@ The agent never holds Broadcaster or Owner. Without the gate grant every agent-s
 | --- | --- |
 | BLOCK | None. Never touches the chain. |
 | PAY at or under the auto-limit | Execute: agent signs, relay broadcasts immediately. |
-| PAY above the auto-limit | Request: agent signs, stored for human approval. |
-| ASK | Request: agent signs, stored for human approval. |
+| PAY above the auto-limit | On-chain request: agent `executeWithTimeLock` creates a PENDING vault record for human approve/cancel. |
+| ASK | On-chain request: agent `executeWithTimeLock` creates a PENDING vault record for human approve/cancel. |
 
 Routing is pure in [vault-route.js](../src/core/vault-route.js). Amounts compare as exact decimal strings against `VAULT_AUTO_LIMIT`.
 
@@ -54,15 +54,21 @@ npm run vault:setup
 
 Fund the vault with Sepolia USDC from https://faucet.circle.com and keep a little Sepolia ETH on the owner and broadcaster keys for gas. Add the printed `VAULT_ADDRESS` to `.env`, then `npm start`. Re-running setup skips the mint and any batch whose on-chain state already exists; state lands in `deployments/sepolia.json`.
 
+`npm run vault:setup -- --fund-agent-eth 0.003` migrates existing vaults to the on-chain approvals grants (agent `EXECUTE_TIME_DELAY_REQUEST` on ERC20 transfer + `executeWithTimeLock`; owner `SIGN_META_APPROVE`/`CANCEL`; broadcaster `EXECUTE_META_APPROVE`/`CANCEL`) and funds the agent with 0.003 ETH for request gas. RPC read lag after writes is handled with retries.
+
 ## Demo
 
 ```sh
 npm run vault:demo -- status
-npm run vault:demo -- pay <to> <amount>
-npm run vault:demo -- offpolicy <to> <amount> [--broadcast]
+npm run vault:demo -- pay <to|name.eth> <amount>
+npm run vault:demo -- offpolicy <to|name.eth> <amount> [--broadcast]
+npm run vault:demo -- request <to|name.eth> <amount>
+npm run vault:demo -- pending
+npm run vault:demo -- approve <txId>
+npm run vault:demo -- cancel <txId>
 ```
 
-`status` shows token and ETH balances plus the whitelist and role readout. `pay` signs an allowed `VAULT_TOKEN` transfer with the agent key and broadcasts it. `offpolicy` signs a non-whitelisted token transfer; without `--broadcast` it stops at the strict-simulation rejection, with `--broadcast` it force-broadcasts once with `simulationMode: 'skip'` for a visible on-chain revert.
+`status` shows token and ETH balances plus the whitelist and role readout. `pay` signs an allowed `VAULT_TOKEN` transfer with the agent key and broadcasts it. `offpolicy` signs a non-whitelisted token transfer; without `--broadcast` it stops at the strict-simulation rejection, with `--broadcast` it force-broadcasts once with `simulationMode: 'skip'` for a visible on-chain revert. `request` creates a PENDING time-lock request on the vault via agent `executeWithTimeLock`; `pending` reads pending txIds from the vault; `approve <txId>` / `cancel <txId>` submit owner-signed meta-tx approve/cancel via the broadcaster.
 
 ## Evidence
 
@@ -78,6 +84,29 @@ Live Sepolia run (chain 11155111), all verified on-chain. Vault (Bloxchain Basic
 | Relay PAY auto-execute, 1 USDC via /api/vault/submit | [0xc90b…a2114](https://sepolia.etherscan.io/tx/0xc90b94df389fbaa2e85422e2118268d7dcc2347758eb2e8c6e47b472949a2114) | Auto-executed |
 | Relay ASK → human approve, 2 USDC via /api/vault/submit then /api/vault/approve | [0x34ee…0aaab8](https://sepolia.etherscan.io/tx/0x34eecff8141013864e3e1b6cfba63569397af17126ce327850262c47bf0aaab8) | Approved + executed |
 | Relay BLOCK | No transaction | Returned {status:'blocked'} |
+| Fee token mint (100 MockUSDC for ENS registration) | [0x3fa4…883e](https://sepolia.etherscan.io/tx/0x3fa46b8503361e6eefb9b59f85fde934e5071c7d852d20da47654aed8b1b883e) | Minted |
+| ENS Permissioned Resolver proxy deploy | [0xe90f…189a](https://sepolia.etherscan.io/tx/0xe90ff81228997785405f3cbc1e23fe58088fa60ec5d738f20cf59cff01d7189a) | Resolver `0xDEE21EE3025C27A673E6E75878b56BF13B6E1546` |
+| ENS register `payguard.eth` (commit [0xbe3a…0eec](https://sepolia.etherscan.io/tx/0xbe3a03bfc2861cb5c8930ef621925cc783bb11200d794eaadcebc5fb483e0eec)) | [0x062a…3c96](https://sepolia.etherscan.io/tx/0x062a0108b1e468e3ca5a3401e4ea5f3bb64a2e5b8a7fff09608b89cb40223c96) | Registered 1 year |
+| ENS register `north-studio.eth` (commit [0x600a…3afc](https://sepolia.etherscan.io/tx/0x600ae780e46051b0b852241e69a50880e29eb3769a83aa543fe2bb3c73a73afc)) | [0x3095…91de](https://sepolia.etherscan.io/tx/0x30959db48bff2ed5761737ebb5b7f7929834f264f517a2d9efda0964eb4491de) | Registered 1 year |
+| ENS records (seller address + payment-preference, agent-context + agent-endpoint[web]) | [0x3cca…3634](https://sepolia.etherscan.io/tx/0x3cca9ad793f064e6c13f9dbd495e7b8b7d8fff10bf0ce9673df4e02bab903634) | Published in one multicall |
+| **Vault pays an ENS-resolved seller**, 1 USDC via `vault:demo pay north-studio.eth 1` | [0x65a0…adde](https://sepolia.etherscan.io/tx/0x65a09850f991ef9002f300546095eb1eb919092e7103401a3ab2c8031406adde) | `north-studio.eth` resolved live to `0xcF17d7bcFE7Cef047D75F97F7F71e26D6CA63650`, paid from the vault |
 | Off-policy force-broadcast (agent-signed WETH transfer, not whitelisted) | [0xd013…4e934e0](https://sepolia.etherscan.io/tx/0xd013a2e601352447e1973bcd6c6f325043f696825eb6723f2806f861b4e934e0) | Reverted on-chain |
+| Approvals migration role batch (agent `EXECUTE_TIME_DELAY_REQUEST` on ERC20 transfer + `executeWithTimeLock`; owner `SIGN_META_APPROVE`/`CANCEL`; broadcaster `EXECUTE_META_APPROVE`/`CANCEL`) | [0xe391…0825](https://sepolia.etherscan.io/tx/0xe3910352a7e8e337d46bb990c2518f456bc34d13c245adba7d2d8330a58f0825) | Grants applied |
+| Owner funds agent 0.003 ETH for request gas | [0xadde…7d75e](https://sepolia.etherscan.io/tx/0xadde0a61147f091a26683c9c14ec9167eae46b10fd1f25ef842b4647ada7d75e) | Agent funded |
+| CLI agent request #9 (2 USDC) via `executeWithTimeLock` | [0x2134…0fa6ed](https://sepolia.etherscan.io/tx/0x2134ecfa009ce01af8aecf8b33d13e44b6d9c0159243609e0c46c6ea5e0fa6ed) | PENDING on vault |
+| CLI owner approve #9 (executes the transfer before the 24h time lock via meta-tx) | [0xeeaf…569e9](https://sepolia.etherscan.io/tx/0xeeaf3b5712629b3c416d834087aff46753569dce8a53f4132113a7f8319569e9) | Approved + executed |
+| CLI agent request #10 (3 USDC) via `executeWithTimeLock` | [0x75ad…09dae](https://sepolia.etherscan.io/tx/0x75ad33217823a55a62cbeb13c0f7a20c61a11b1267cd7b610a4cc22231209dae) | PENDING on vault |
+| CLI owner cancel #10 | [0xf8e8…6474](https://sepolia.etherscan.io/tx/0xf8e86b084acc812ec0e5d2d38785ce051f527d56ea470ec5bd299d536d8e6474) | Cancelled |
+| Relay ASK request #11 (2 USDC) via /api/vault/submit | [0x46be…65ad](https://sepolia.etherscan.io/tx/0x46beef2020ac01e71c1e47f89137e89169364715ae07bd01568ba0eae65565ad) | PENDING on vault |
+| Relay Approve #11 via /api/vault/approve | [0xad33…4840](https://sepolia.etherscan.io/tx/0xad335dedd1e6242148a3734463b082088604458988f9e944d0dc3119915b4840) | Approved + executed |
+| Relay ASK request #12 (1.5 USDC) via /api/vault/submit | [0x648f…418c8](https://sepolia.etherscan.io/tx/0x648fa234922d94d1d14ba212e371f3e518e395900017b969e8e8c36be4d418c8) | PENDING on vault |
+| Relay Reject = on-chain cancel #12 via /api/vault/reject | [0xc381…5733](https://sepolia.etherscan.io/tx/0xc3813d101333864c762d9cb4bcd3330ba64136a93794e9012d4c09b99e085733) | Cancelled |
 
 The first role batch attempt mined with inner status FAILED because the SDK `GAS_ENVELOPE` inner gas is too low on live Sepolia; raising the inner gas fixed it and the retry above succeeded. The off-policy transfer was first rejected by strict simulation with `TargetNotWhitelisted` (target 0xfFf9… not whitelisted for selector 0xa9059cbb) before the force-broadcast revert.
+
+### ENS names (Ethereum Sepolia, ENSv2)
+
+- Agent: [payguard.eth](https://sepolia.app.ens.domains/payguard.eth) publishes `agent-context` and `agent-endpoint[web]`.
+- Seller: [north-studio.eth](https://sepolia.app.ens.domains/north-studio.eth) publishes the Sepolia address (coin type 2158638759) and an ENSIP-31 `payment-preference` for native and the vault token.
+- Both names are owned by the vault owner and share one Permissioned Resolver proxy, `0xDEE21EE3025C27A673E6E75878b56BF13B6E1546`, which the registration script looked up fresh before writing records. Scripts: `scripts/ens-register.js`; addresses and every transaction are in `deployments/ens-sepolia.json`.
+- `npm run vault:demo -- pay north-studio.eth 1` resolves the recipient from ENS at run time, then the vault pays it.

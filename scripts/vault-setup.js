@@ -2,7 +2,7 @@
 /**
  * Idempotent Sepolia vault setup for the PayGuard Bloxchain vault.
  *
- * Run: node --env-file-if-exists=.env scripts/vault-setup.js [--fund <amount>]
+ * Run: node --env-file-if-exists=.env scripts/vault-setup.js [--fund <amount>] [--fund-agent-eth <eth>]
  *
  * Reads env (see .env.example "Bloxchain vault" block): SEPOLIA_RPC_URL,
  * OWNER_PRIVATE_KEY, BROADCASTER_PRIVATE_KEY (defaults to the owner, with a
@@ -13,9 +13,12 @@
  * Steps (port of SPEC.md section 9 + the verified lib.mts/t1.mts/t2.mts flow):
  * mint a BasicAccount via the official BasicFactory (if no vault is known),
  * whitelist VAULT_TOKEN for ERC20 transfer, create the AGENT_SIGNER role and
- * grant it the sign step plus the broadcaster the execute step. Re-running
- * skips the mint and any batch whose on-chain state already exists. Writes
- * deployments/sepolia.json (public addresses and tx links only).
+ * grant the on-chain approval permissions (agent request/time-lock gates,
+ * owner sign-approve/sign-cancel, broadcaster meta-execute). Existing vaults
+ * get the same grants via one idempotent approvals-migration role batch.
+ * Re-running skips the mint and any batch whose on-chain state already
+ * exists. Writes deployments/sepolia.json (public addresses and tx links only).
+ * --fund-agent-eth <eth> tops the agent wallet up with Sepolia ETH for request gas.
  *
  * Never prints private keys. Failures go through explainVaultError.
  */
@@ -28,13 +31,12 @@ import { sepolia } from 'viem/chains';
 import {
   assertOwnedAccount,
   BasicFactory,
-  createBitmapFromActions,
   encodeAddFunctionToRole,
   encodeAddTargetToWhitelist,
   encodeAddWallet,
   encodeCreateRole,
+  encodeRemoveFunctionFromRole,
   EngineBlox,
-  getBitValue,
   GuardConfigActionType,
   GUARD_CONTROLLER_FUNCTION_SELECTORS,
   GuardController,
@@ -46,6 +48,13 @@ import {
   RuntimeRBAC,
   TxAction,
 } from '@bloxchain/sdk';
+import {
+  buildApprovalsMigrationActions,
+  buildFreshVaultGrants,
+  mergeDeploymentRecord,
+  needsApprovalsMigration,
+  roleHashFor,
+} from '../server/vault/migration.js';
 import { readVaultConfig } from '../server/vault/config.js';
 import {
   getFactorySendGasLimit,
@@ -70,7 +79,6 @@ const EXPLORER_TX_BASE = 'https://sepolia.etherscan.io/tx';
 const CIRCLE_FAUCET_URL = 'https://faucet.circle.com';
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
-const REA = GUARD_CONTROLLER_FUNCTION_SELECTORS.REQUEST_AND_APPROVE_EXECUTION_SELECTOR;
 const TRANSFER_SELECTOR = EngineBlox.ERC20_TRANSFER_SELECTOR;
 const AGENT_ROLE = keccak256(toHex(AGENT_ROLE_NAME));
 
@@ -86,8 +94,22 @@ function explorerTx(hash) {
   return `${EXPLORER_TX_BASE}/${hash}`;
 }
 
-function bitmap(action) {
-  return getBitValue(createBitmapFromActions([action]));
+/** Encode one grant/migration spec into a role-config batch action. */
+function encodeGrantAction(publicClient, rbacDefs, spec) {
+  if (spec.op === 'remove') {
+    return {
+      actionType: RoleConfigActionType.REMOVE_FUNCTION_FROM_ROLE,
+      data: encodeRemoveFunctionFromRole(publicClient, rbacDefs, roleHashFor(spec.role), spec.selector),
+    };
+  }
+  return {
+    actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
+    data: encodeAddFunctionToRole(publicClient, rbacDefs, roleHashFor(spec.role), {
+      functionSelector: spec.selector,
+      grantedActionsBitmap: spec.bitmap,
+      handlerForSelectors: spec.handlers,
+    }),
+  };
 }
 
 /** Parse a human token amount ("10", "2.5") into base units. Fails closed. */
@@ -267,22 +289,12 @@ async function main() {
   }
 
   if (!roleTx && !(await agentRoleExists())) {
-    const grant = (role, selector, action, handler) => ({
-      actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
-      data: encodeAddFunctionToRole(publicClient, rbacDefs, role, {
-        functionSelector: selector,
-        grantedActionsBitmap: bitmap(action),
-        ...(handler ? { handlerForSelectors: handler } : {}),
-      }),
-    });
     const signed = await signConfigBatch(
       'role',
       roleConfigBatchExecutionParams(publicClient, rbacDefs, [
         { actionType: RoleConfigActionType.CREATE_ROLE, data: encodeCreateRole(publicClient, rbacDefs, AGENT_ROLE_NAME, AGENT_ROLE_MAX_WALLETS) },
         { actionType: RoleConfigActionType.ADD_WALLET, data: encodeAddWallet(publicClient, rbacDefs, AGENT_ROLE, agent.address) },
-        grant(AGENT_ROLE, TRANSFER_SELECTOR, TxAction.SIGN_META_REQUEST_AND_APPROVE, [REA]),
-        grant(AGENT_ROLE, REA, TxAction.SIGN_META_REQUEST_AND_APPROVE, [REA]),
-        grant(EngineBlox.BROADCASTER_ROLE, TRANSFER_SELECTOR, TxAction.EXECUTE_META_REQUEST_AND_APPROVE, [REA]),
+        ...buildFreshVaultGrants().map(spec => encodeGrantAction(publicClient, rbacDefs, { ...spec, op: 'add' })),
       ]),
       ROLE_BATCH_INNER_GAS,
     );
@@ -293,6 +305,49 @@ async function main() {
     console.log(`vault-setup: created AGENT_SIGNER role and grants: ${explorerTx(res.hash)}`);
   } else {
     console.log('vault-setup: AGENT_SIGNER role already exists, skipping role batch.');
+  }
+
+  let approvalsMigration = sameVault(previous?.approvalsMigration) ? previous.approvalsMigration : null;
+  if (!approvalsMigration) {
+    let agentPermissions = null;
+    try {
+      agentPermissions = await rbacReader.getActiveRolePermissions(AGENT_ROLE, owner.address);
+    } catch {
+      agentPermissions = null;
+    }
+    if (!needsApprovalsMigration(agentPermissions)) {
+      console.log('vault-setup: agent already has the on-chain approval grants, skipping migration.');
+    } else {
+      const signed = await signConfigBatch(
+        'role',
+        roleConfigBatchExecutionParams(
+          publicClient,
+          rbacDefs,
+          buildApprovalsMigrationActions().map(spec => encodeGrantAction(publicClient, rbacDefs, spec)),
+        ),
+        ROLE_BATCH_INNER_GAS,
+      );
+      const submitter = new RuntimeRBAC(publicClient, broadcasterWallet, vault, sepolia);
+      const res = await submitter.roleConfigBatchRequestAndApprove(signed, { from: broadcaster.address, gas: BATCH_SUBMIT_GAS });
+      await submitter.waitForTransactionAndAssertInner(res);
+      approvalsMigration = { txHash: res.hash, explorerUrl: explorerTx(res.hash) };
+      console.log(`vault-setup: migrated vault to on-chain approvals: ${explorerTx(res.hash)}`);
+    }
+  } else {
+    console.log('vault-setup: approvals migration already recorded, skipping.');
+  }
+
+  const fundAgentEthFlag = process.argv.indexOf('--fund-agent-eth');
+  const fundAgentEth = fundAgentEthFlag === -1 ? null : parseHumanAmount(process.argv[fundAgentEthFlag + 1], 18, '--fund-agent-eth <eth>');
+  if (fundAgentEth !== null) {
+    const agentBalance = await publicClient.getBalance({ address: agent.address });
+    if (agentBalance >= fundAgentEth) {
+      console.log('vault-setup: agent ETH balance already covers --fund-agent-eth, skipping.');
+    } else {
+      const hash = await ownerWallet.sendTransaction({ to: agent.address, value: fundAgentEth });
+      await publicClient.waitForTransactionReceipt({ hash });
+      console.log(`vault-setup: funded agent with ${process.argv[fundAgentEthFlag + 1]} ETH: ${explorerTx(hash)}`);
+    }
   }
 
   if (fundAmount !== null) {
@@ -307,28 +362,23 @@ async function main() {
   }
 
   mkdirSync(dirname(deploymentsPath), { recursive: true });
-  writeFileSync(
-    deploymentsPath,
-    `${JSON.stringify(
-      {
-        chainId: SEPOLIA_CHAIN_ID,
-        vault,
-        token,
-        tokenDecimals: config.tokenDecimals,
-        owner: owner.address,
-        broadcaster: broadcaster.address,
-        agent: agent.address,
-        agentRole: AGENT_ROLE,
-        catalog,
-        mint: txLinks.mint,
-        guardBatch: guardTx,
-        roleBatch: roleTx,
-        updatedAt: new Date().toISOString(),
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  const merged = mergeDeploymentRecord(previous, {
+    chainId: SEPOLIA_CHAIN_ID,
+    vault,
+    token,
+    tokenDecimals: config.tokenDecimals,
+    owner: owner.address,
+    broadcaster: broadcaster.address,
+    agent: agent.address,
+    agentRole: AGENT_ROLE,
+    catalog,
+    mint: txLinks.mint,
+    guardBatch: guardTx,
+    roleBatch: roleTx,
+    approvalsMigration,
+    updatedAt: new Date().toISOString(),
+  });
+  writeFileSync(deploymentsPath, `${JSON.stringify(merged, null, 2)}\n`);
   console.log(`vault-setup: wrote ${deploymentsPath}`);
   console.log(`VAULT_ADDRESS=${vault}`);
   if (fundAmount === null) {

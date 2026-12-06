@@ -23,6 +23,15 @@
     "txHash": "0xe547716bdbf1d8251971a1167fc5e9425f7f4fc797b0f860afc827afc52f4dc8",
     "explorerUrl": "https://sepolia.etherscan.io/tx/0xe547716bdbf1d8251971a1167fc5e9425f7f4fc797b0f860afc827afc52f4dc8"
   },
+  "approvalsMigration": {
+    "txHash": "0xe3910352a7e8e337d46bb990c2518f456bc34d13c245adba7d2d8330a58f0825",
+    "explorerUrl": "https://sepolia.etherscan.io/tx/0xe3910352a7e8e337d46bb990c2518f456bc34d13c245adba7d2d8330a58f0825"
+  },
+  "agentFunding": {
+    "txHash": "0xadde0a61147f091a26683c9c14ec9167eae46b10fd1f25ef842b4647ada7d75e",
+    "explorerUrl": "https://sepolia.etherscan.io/tx/0xadde0a61147f091a26683c9c14ec9167eae46b10fd1f25ef842b4647ada7d75e",
+    "eth": "0.003"
+  },
   "demo": {
     "seller": "0xcF17d7bcFE7Cef047D75F97F7F71e26D6CA63650",
     "allowedTransfer": {
@@ -40,6 +49,48 @@
     "offPolicyRejected": {
       "txHash": "0xd013a2e601352447e1973bcd6c6f325043f696825eb6723f2806f861b4e934e0",
       "explorerUrl": "https://sepolia.etherscan.io/tx/0xd013a2e601352447e1973bcd6c6f325043f696825eb6723f2806f861b4e934e0"
+    },
+    "onchainApprovals": {
+      "cliRequest9": {
+        "txId": 9,
+        "txHash": "0x2134ecfa009ce01af8aecf8b33d13e44b6d9c0159243609e0c46c6ea5e0fa6ed",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0x2134ecfa009ce01af8aecf8b33d13e44b6d9c0159243609e0c46c6ea5e0fa6ed"
+      },
+      "cliApprove9": {
+        "txId": 9,
+        "txHash": "0xeeaf3b5712629b3c416d834087aff46753569dce8a53f4132113a7f8319569e9",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0xeeaf3b5712629b3c416d834087aff46753569dce8a53f4132113a7f8319569e9"
+      },
+      "cliRequest10": {
+        "txId": 10,
+        "txHash": "0x75ad33217823a55a62cbeb13c0f7a20c61a11b1267cd7b610a4cc22231209dae",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0x75ad33217823a55a62cbeb13c0f7a20c61a11b1267cd7b610a4cc22231209dae"
+      },
+      "cliCancel10": {
+        "txId": 10,
+        "txHash": "0xf8e86b084acc812ec0e5d2d38785ce051f527d56ea470ec5bd299d536d8e6474",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0xf8e86b084acc812ec0e5d2d38785ce051f527d56ea470ec5bd299d536d8e6474"
+      },
+      "relayRequest11": {
+        "txId": 11,
+        "txHash": "0x46beef2020ac01e71c1e47f89137e89169364715ae07bd01568ba0eae65565ad",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0x46beef2020ac01e71c1e47f89137e89169364715ae07bd01568ba0eae65565ad"
+      },
+      "relayApprove11": {
+        "txId": 11,
+        "txHash": "0xad335dedd1e6242148a3734463b082088604458988f9e944d0dc3119915b4840",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0xad335dedd1e6242148a3734463b082088604458988f9e944d0dc3119915b4840"
+      },
+      "relayRequest12": {
+        "txId": 12,
+        "txHash": "0x648fa234922d94d1d14ba212e371f3e518e395900017b969e8e8c36be4d418c8",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0x648fa234922d94d1d14ba212e371f3e518e395900017b969e8e8c36be4d418c8"
+      },
+      "relayCancel12": {
+        "txId": 12,
+        "txHash": "0xc3813d101333864c762d9cb4bcd3330ba64136a93794e9012d4c09b99e085733",
+        "explorerUrl": "https://sepolia.etherscan.io/tx/0xc3813d101333864c762d9cb4bcd3330ba64136a93794e9012d4c09b99e085733"
+      }
     }
   },
   "updatedAt": "2026-12-06T13:38:41.624Z"

@@ -1,5 +1,5 @@
-/** Vault client: agent-signed ERC20 meta-tx through the governed Bloxchain BasicAccount. */
-import { createPublicClient, http, createWalletClient, encodeFunctionData, erc20Abi, keccak256, toHex } from 'viem';
+/** Vault client: agent-signed ERC20 meta-tx plus on-chain time-lock request/approve/cancel. */
+import { createPublicClient, http, createWalletClient, decodeAbiParameters, encodeFunctionData, erc20Abi, keccak256, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import * as defaultSdk from '@bloxchain/sdk';
@@ -16,6 +16,37 @@ export const FORCE_BROADCAST_GAS = 1_000_000n;
 const BIGINT_MARKER = '__bigint';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const TXID_RE = /^\d{1,30}$/;
+/** Operation-type hash for plain ERC20 transfers (matches the on-chain ERC20_TRANSFER schema). */
+const ERC20_TRANSFER_OPERATION = keccak256(toHex('ERC20_TRANSFER'));
+const EXPLORER_TX_BASE = 'https://sepolia.etherscan.io/tx';
+
+/** Normalize a decimal on-chain transaction id to bigint. Fails closed. */
+function normalizeTxId(id) {
+  const text = typeof id === 'bigint' ? id.toString() : typeof id === 'number' ? String(id) : id;
+  if (typeof text !== 'string' || !TXID_RE.test(text)) {
+    throw new Error('Vault request id must be a decimal on-chain transaction id.');
+  }
+  return BigInt(text);
+}
+
+/**
+ * Decode an ERC20 transfer executionParams blob (`abi.encode(address to, uint256 amount)`)
+ * from a vault TxRecord into display-safe strings. No bigints escape.
+ * @param {string} executionParams 0x hex params from the TxRecord.
+ * @returns {{to: `0x${string}`, amount: string}} recipient and base-units amount as text.
+ */
+export function decodeTransferExecutionParams(executionParams) {
+  if (typeof executionParams !== 'string' || !/^0x[0-9a-fA-F]+$/.test(executionParams)) {
+    throw new Error('Transfer execution params must be 0x hex.');
+  }
+  try {
+    const [to, amount] = decodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], executionParams);
+    return { to, amount: amount.toString() };
+  } catch {
+    throw new Error('Transfer execution params are not an encoded (address, uint256) pair.');
+  }
+}
 const bigintReplacer = (_key, value) => (typeof value === 'bigint' ? { [BIGINT_MARKER]: value.toString() } : value);
 const bigintReviver = (_key, value) =>
   (value && typeof value === 'object' && typeof value[BIGINT_MARKER] === 'string' ? BigInt(value[BIGINT_MARKER]) : value);
@@ -54,6 +85,23 @@ export function createVaultClient({ config, publicClient, agentWallet, broadcast
       throw new Error('VAULT_ADDRESS is not set. Run the vault setup before signing.');
     }
     return config.vaultAddress;
+  }
+
+  function requireOwnerWallet() {
+    if (!config.ownerPrivateKey) {
+      throw new Error('OWNER_PRIVATE_KEY is required to approve or cancel a vault request.');
+    }
+    return createWalletClient({ account: privateKeyToAccount(config.ownerPrivateKey), chain, transport: http(config.rpcUrl) });
+  }
+
+  /** Reads are role-gated: prefer the owner, fall back to the broadcaster. */
+  function readAs() {
+    if (config.ownerPrivateKey) return privateKeyToAccount(config.ownerPrivateKey).address;
+    return addressOf(broadcaster);
+  }
+
+  function explorerUrl(hash) {
+    return `${EXPLORER_TX_BASE}/${hash}`;
   }
 
   return {
@@ -103,6 +151,136 @@ export function createVaultClient({ config, publicClient, agentWallet, broadcast
         explorerUrl: `https://sepolia.etherscan.io/tx/${res.hash}`,
         outcomes: stringifyBigints(guard.readInnerOutcomes(receipt)),
       };
+    },
+
+    /**
+     * Agent requests a time-locked ERC20 transfer on-chain (agent wallet sends
+     * directly; it holds a little Sepolia ETH for request gas). Creates a
+     * PENDING TxRecord on the vault with releaseTime = now + timelock.
+     * @param {{to: `0x${string}`, amount: bigint|string}} transfer
+     * @returns {Promise<{status: 'pending_approval', txId: string, txHash: string, explorerUrl: string}>} txId is decimal text.
+     */
+    async requestTransfer({ to, amount }) {
+      if (!ADDRESS_RE.test(to)) throw new Error('Transfer recipient must be a 0x address.');
+      const value = normalizeAmount(amount);
+      if (sdk.EngineBlox.ERC20_TRANSFER_SELECTOR !== ERC20_TRANSFER_SELECTOR) {
+        throw new Error('SDK ERC20 transfer selector mismatch. Refusing to request.');
+      }
+      const vault = requireVault();
+      const from = addressOf(agent);
+      const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, value] });
+      const argsOnly = `0x${data.slice(10)}`;
+      const guard = new sdk.GuardController(pub, agent, vault, chain);
+      // Snapshot pending ids first so a receipt without a decodable event can
+      // still resolve the new txId by diffing (reads are role-gated; the agent
+      // holds AGENT_SIGNER so it can read as itself).
+      const before = await guard.getPendingTransactions(from).catch(() => null);
+      const res = await guard.executeWithTimeLock(
+        config.token, 0n, ERC20_TRANSFER_SELECTOR, argsOnly,
+        TRANSFER_GAS_LIMIT, ERC20_TRANSFER_OPERATION, { from },
+      );
+      const receipt = await guard.waitForTransactionAndAssertInner(res);
+      let txId;
+      if (typeof sdk.txIdFromReceipt === 'function') {
+        try {
+          txId = sdk.txIdFromReceipt(receipt, { address: vault });
+        } catch {
+          txId = undefined;
+        }
+      }
+      if (txId === undefined) {
+        const after = await guard.getPendingTransactions(from);
+        const fresh = after.filter(id => !(before ?? []).some(known => known === id));
+        if (fresh.length !== 1) {
+          throw new Error('The request was recorded but its on-chain id is ambiguous; check the vault pending list.');
+        }
+        txId = fresh[0];
+      }
+      return { status: 'pending_approval', txId: txId.toString(), txHash: res.hash, explorerUrl: explorerUrl(res.hash) };
+    },
+
+    /**
+     * Owner signs an approve meta-tx for an existing time-lock record; the
+     * broadcaster submits it. The meta-tx path intentionally bypasses the
+     * releaseTime wait (EngineBlox txApprovalWithMetaTx docs).
+     * @param {string|bigint|number} txId decimal on-chain transaction id.
+     * @returns {Promise<{status: 'approved', txId: string, txHash: string, explorerUrl: string}>}
+     */
+    async approveRequest(txId) {
+      const id = normalizeTxId(txId);
+      const vault = requireVault();
+      const ownerWallet = requireOwnerWallet();
+      const from = addressOf(broadcaster);
+      const ownerAddress = addressOf(ownerWallet);
+      const guard = new sdk.GuardController(pub, broadcaster, vault, chain);
+      const params = await guard.createMetaTxParams(
+        vault, sdk.GUARD_CONTROLLER_FUNCTION_SELECTORS.APPROVE_TIMELOCK_EXECUTION_META_SELECTOR,
+        sdk.TxAction.SIGN_META_APPROVE, META_TX_DEADLINE_SEC, 0n, ownerAddress,
+      );
+      const unsigned = await guard.generateUnsignedMetaTransactionForExisting(id, params);
+      const signed = await new sdk.MetaTransactionSigner(pub, ownerWallet, vault, chain).signMetaTransactionWithWallet(unsigned);
+      const res = await guard.approveTimeLockExecutionWithMetaTx(signed, { from });
+      await guard.waitForTransactionAndAssertInner(res);
+      return { status: 'approved', txId: id.toString(), txHash: res.hash, explorerUrl: explorerUrl(res.hash) };
+    },
+
+    /**
+     * Owner signs a cancel meta-tx for an existing time-lock record; the
+     * broadcaster submits it.
+     * @param {string|bigint|number} txId decimal on-chain transaction id.
+     * @returns {Promise<{status: 'cancelled', txId: string, txHash: string, explorerUrl: string}>}
+     */
+    async cancelRequest(txId) {
+      const id = normalizeTxId(txId);
+      const vault = requireVault();
+      const ownerWallet = requireOwnerWallet();
+      const from = addressOf(broadcaster);
+      const ownerAddress = addressOf(ownerWallet);
+      const guard = new sdk.GuardController(pub, broadcaster, vault, chain);
+      const params = await guard.createMetaTxParams(
+        vault, sdk.GUARD_CONTROLLER_FUNCTION_SELECTORS.CANCEL_TIMELOCK_EXECUTION_META_SELECTOR,
+        sdk.TxAction.SIGN_META_CANCEL, META_TX_DEADLINE_SEC, 0n, ownerAddress,
+      );
+      const unsigned = await guard.generateUnsignedMetaTransactionForExisting(id, params);
+      const signed = await new sdk.MetaTransactionSigner(pub, ownerWallet, vault, chain).signMetaTransactionWithWallet(unsigned);
+      const res = await guard.cancelTimeLockExecutionWithMetaTx(signed, { from });
+      await guard.waitForTransactionAndAssertInner(res);
+      return { status: 'cancelled', txId: id.toString(), txHash: res.hash, explorerUrl: explorerUrl(res.hash) };
+    },
+
+    /**
+     * Read pending on-chain time-lock transfer requests from the vault.
+     * Only records targeting the vault token with the ERC20 transfer selector.
+     * @returns {Promise<Array<{txId: string, to: `0x${string}`, amount: string, releaseTime: string, requester: `0x${string}`}>>} amounts are base-unit text.
+     */
+    async listPendingRequests() {
+      const vault = requireVault();
+      const reader = readAs();
+      const guard = new sdk.GuardController(pub, broadcaster, vault, chain);
+      const ids = await guard.getPendingTransactions(reader);
+      const records = [];
+      for (const id of ids) {
+        const record = await guard.getTransaction(id, reader);
+        const params = record?.params;
+        if (!params || typeof params.target !== 'string' || params.target.toLowerCase() !== config.token.toLowerCase()) continue;
+        if (typeof params.executionSelector !== 'string' ||
+            params.executionSelector.toLowerCase() !== ERC20_TRANSFER_SELECTOR.toLowerCase()) continue;
+        let decoded;
+        try {
+          decoded = decodeTransferExecutionParams(params.executionParams);
+        } catch {
+          continue;
+        }
+        records.push({
+          txId: id.toString(),
+          to: decoded.to,
+          amount: decoded.amount,
+          releaseTime: record.releaseTime?.toString() ?? '0',
+          requester: params.requester,
+        });
+      }
+      records.sort((a, b) => (BigInt(a.txId) < BigInt(b.txId) ? -1 : 1));
+      return records;
     },
 
     /** @param {any} signed @returns {string} JSON-safe serialization (bigint-safe). */
