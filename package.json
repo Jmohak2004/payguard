@@ -17,6 +17,8 @@
     "test:live": "node --test test/providers.live.js"
   },
   "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
     "@hashgraph/sdk": "^2.80.0",
     "viem": "^2.45.0"
   },
