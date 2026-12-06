@@ -19,8 +19,14 @@ The working repository is `Jmohak2004/payguard`, branch `main`. The first commit
 1. Inspect `git remote -v`, `git status -sb`, `git log -5 --oneline` and this file. Check the latest CI run on the same SHA before modifying the release. The original design is [archived here](docs/superpowers/specs/2026-12-03-payguard-design.md).
 2. Use Node 24. Run `npm ci --ignore-scripts`, `npm test`, `npm run build`, `npx --no-install playwright install chromium` and `npm run test:browser`. The browser suite launches a loopback preview. Relay tests require permission to bind loopback sockets.
 3. Run `npm run test:live` with network access for public read-only checks. It discovers a WHBAR pool and queries ENS on Sepolia. The configured-name probes skip without names. Run `npm audit --audit-level=high` against the current registry. At this release the SDK dependency chain had eight low-severity findings associated with elliptic. The forced downgrade proposed by npm is a breaking SDK change.
-4. Use `npm start` to run the built app with the local relay. For a quick walkthrough, use the Pages demo or the [captioned recording](docs/media/payguard-walkthrough.mp4). The hosted frontend has no provider secrets. API-backed features require the local loopback origin.
+4. Use `npm start` to run the built app with the local relay. For a quick walkthrough, use the Pages demo or the [captioned recording](public/payguard-walkthrough.mp4). The hosted frontend has no provider secrets. API-backed features require the local loopback origin.
 5. For publication checks run `gh run list --workflow verify.yml --limit 3`, inspect the latest run for the intended commit, then request the published index and referenced assets. Use the actual remote head and deployment result in release reports.
+
+## Verified release checkpoint
+
+At commit `6b80173`, a clean Node 24 install passed all 39 application and relay tests and all 10 browser tests. GitHub Actions repeated the suite on Linux, built the production bundle and deployed it from this repository. A fresh Chromium session against the public URL received HTTP 200, saved a practice seller, approved a practice invoice and observed BLOCK on a repeated invoice. The recording is 2 minutes 3 seconds. [Verified workflow run](https://github.com/Jmohak2004/payguard/actions/runs/47616917044) · [Published workspace](https://jmohak2004.github.io/payguard/)
+
+The read-only network run passed the Hedera router quote and Sepolia readiness-name checks. Two project-name checks skipped because registered names were unavailable. Provider-contract tests use fixtures. A public deployment and these read-only results establish neither a signed payment nor contest submission.
 
 ## Outstanding external acceptance evidence
 

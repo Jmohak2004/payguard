@@ -2,7 +2,7 @@
 
 PayGuard checks whether an invoice pays the independently confirmed seller, prepares a testnet funding plan and asks for approval before opening a wallet. Practice mode runs locally without provider accounts. Live mode supports Hedera testnet (296) and Ethereum Sepolia (11155111).
 
-[Open PayGuard](https://jmohak2004.github.io/payguard/) · [Watch the two-minute practice walkthrough](docs/media/payguard-walkthrough.mp4) · [Provider setup](docs/providers.md) · [Local relay](docs/service.md) · [Project plan and handoff](PROJECT_PLAN.md)
+[Open PayGuard](https://jmohak2004.github.io/payguard/) · [Watch the two-minute practice walkthrough](https://jmohak2004.github.io/payguard/payguard-walkthrough.mp4) · [Provider setup](docs/providers.md) · [Local relay](docs/service.md) · [Project plan and handoff](PROJECT_PLAN.md)
 
 ## Run
 
