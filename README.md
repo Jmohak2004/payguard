@@ -39,6 +39,13 @@ The UI and decision engine run in the browser. IndexedDB serializes competing ta
 
 PAY at or under the auto-limit auto-executes from a governed Bloxchain BasicAccount on Sepolia: the agent signs a USDC transfer meta-tx and the relay broadcasts it. ASK (or PAY above the limit) becomes a stored request a human broadcasts from Activity. BLOCK never touches the chain. Off-policy targets are rejected on-chain. [Vault setup, roles and demo](docs/bloxchain-vault.md)
 
+## Live ENS identity (Ethereum Sepolia, ENSv2)
+
+- Agent: [payguard.eth](https://sepolia.app.ens.domains/payguard.eth). Seller: [north-studio.eth](https://sepolia.app.ens.domains/north-studio.eth).
+- Registration: [payguard.eth](https://sepolia.etherscan.io/tx/0x062a0108b1e468e3ca5a3401e4ea5f3bb64a2e5b8a7fff09608b89cb40223c96), [north-studio.eth](https://sepolia.etherscan.io/tx/0x30959db48bff2ed5761737ebb5b7f7929834f264f517a2d9efda0964eb4491de); records: [multicall](https://sepolia.etherscan.io/tx/0x3cca9ad793f064e6c13f9dbd495e7b8b7d8fff10bf0ce9673df4e02bab903634); resolver proxy [0xDEE21EE3025C27A673E6E75878b56BF13B6E1546](https://sepolia.etherscan.io/address/0xDEE21EE3025C27A673E6E75878b56BF13B6E1546).
+- The vault paid the ENS-resolved seller: [0x65a0…adde](https://sepolia.etherscan.io/tx/0x65a09850f991ef9002f300546095eb1eb919092e7103401a3ab2c8031406adde). Evidence and scripts: [docs/bloxchain-vault.md](docs/bloxchain-vault.md), `scripts/ens-register.js`, `deployments/ens-sepolia.json`.
+- Probe: `AGENT_ENS=payguard.eth SELLER_ENS=north-studio.eth SELLER_CHAIN_ID=11155111 node --test test/providers.live.js`.
+
 ## Integration entry points
 
 - ENSv2 resolution and unsigned record provisioning are in [ens.js](src/providers/ens.js) and [records.js](src/providers/records.js). [ENS and provider guide](docs/providers.md)

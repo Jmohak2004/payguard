@@ -47,7 +47,7 @@
               <ol class="timeline"><li><strong>Identify the seller</strong><p>Use a contact you confirmed independently.</p></li><li><strong>Check payment details</strong><p>Compare the invoice with the seller’s current records.</p></li><li><strong>Approve the payment</strong><p>Review the amount and funding route before signing.</p></li></ol>
             </section>
             <section class="mode-card"><div class="mode-card-head"><span class="lamp" aria-hidden="true"></span><h2 id="env-title">Practice environment</h2></div><p id="env-note">Payments are simulated in this browser. You can try the full flow without connecting a wallet.</p></section>
-            <details class="agent-card panel" id="agent-card" hidden><summary>Look up agent identity</summary><form id="agent-form"><label for="agent">Agent ENS name</label><input id="agent" required placeholder="agent.eth"><button type="submit" class="secondary">Resolve records</button></form><div id="agent-info"></div></details>
+            <details class="agent-card panel" id="agent-card" hidden><summary>Look up agent identity</summary><form id="agent-form"><label for="agent">Agent ENS name</label><input id="agent" required placeholder="payguard.eth"><button type="submit" class="secondary">Resolve records</button></form><div id="agent-info"></div></details>
           </aside>
         </div>
       </section>
@@ -56,7 +56,7 @@
         <div class="layout">
           <section class="panel workpanel"><div class="panel-heading"><div><h2>Add or reconfirm a seller</h2><p>Get the ENS name directly from the seller through a separate channel.</p></div></div>
             <form id="contact-form">
-              <label for="ens">Seller ENS name</label><input id="ens" type="text" placeholder="studio.eth" autocomplete="off" required maxlength="255">
+              <label for="ens">Seller ENS name</label><input id="ens" type="text" placeholder="north-studio.eth" autocomplete="off" required maxlength="255">
               <label for="chain">Payment network</label><select id="chain"><option value="296">Hedera testnet</option><option value="11155111">Ethereum Sepolia</option></select>
               <label for="token">Payment asset</label><input id="token" value="native" required autocomplete="off" spellcheck="false" aria-describedby="token-hint"><p class="side-note" id="token-hint">Enter “native” for HBAR or ETH, or the token contract address.</p>
               <label for="limit">Per-invoice limit (asset units)</label><input id="limit" type="text" inputmode="decimal" value="1" required maxlength="79" autocomplete="off">
