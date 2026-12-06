@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PayGuard · Payment firewall for AI agents</title>
+  <meta name="description" content="PayGuard is a payment firewall for AI agents: every invoice is checked against the seller's ENS records, paid from a Bloxchain-governed vault, approved by a human, or blocked. Live on Ethereum Sepolia.">
+  <meta name="theme-color" content="#07080c">
+  <meta property="og:title" content="PayGuard · Payment firewall for AI agents">
+  <meta property="og:description" content="Every approval is a Bloxchain transaction. ENS-verified sellers, a governed vault, human approvals — live on Ethereum Sepolia.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="stylesheet" href="./src/landing/landing.css">
+  <script type="module" src="./src/landing/landing.js"></script>
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><span class="glow g1"></span><span class="glow g2"></span><span class="glow g3"></span><span class="grid"></span></div>
+
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="logo" href="#top" aria-label="PayGuard home">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 1.5 22 5v7.2c0 5.6-3.6 9.6-9 12.3C7.6 21.8 4 17.8 4 12.2V5l9-3.5Z" fill="none" stroke="#6A6BF5" stroke-width="2"/><path d="m9 12.4 2.8 2.8L17.4 9" fill="none" stroke="#3EC5A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>PayGuard</span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#use-cases">Use cases</a>
+        <a href="#proof">Proof</a>
+        <a href="#how">How it works</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn ghost" href="https://github.com/Jmohak2004/payguard" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn solid" href="./app/">Launch app</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="kicker reveal">ETHGlobal Agentic Markets · Live on Ethereum Sepolia</p>
+          <h1 class="reveal">PayGuard: a <span class="grad">payment firewall</span> for AI agents</h1>
+          <p class="sub reveal">Every approval is a Bloxchain transaction.</p>
+          <p class="lede reveal">PayGuard checks each invoice against the seller&rsquo;s ENS records, pays small verified ones from a Bloxchain-governed vault, asks a human for the rest, and blocks the suspicious ones.</p>
+          <div class="hero-btns reveal">
+            <a class="btn solid big" href="./app/">Launch app</a>
+            <a class="btn ghost big" href="https://github.com/Jmohak2004/payguard" target="_blank" rel="noopener">GitHub</a>
+          </div>
+        </div>
+        <div class="hero-visual reveal" role="img" aria-label="Invoice cards flow into the PayGuard gate and branch into PAY, ASK and BLOCK lanes">
+          <svg id="gate-scene" viewBox="0 0 560 380" aria-hidden="true">
+            <defs>
+              <linearGradient id="teal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3EC5A8" stop-opacity="0"/><stop offset="1" stop-color="#3EC5A8"/></linearGradient>
+              <linearGradient id="amber" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F5A03C" stop-opacity="0"/><stop offset="1" stop-color="#F5A03C"/></linearGradient>
+              <linearGradient id="coral" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F2622A" stop-opacity="0"/><stop offset="1" stop-color="#F2622A"/></linearGradient>
+            </defs>
+            <path id="lane-in" d="M10 190 C 110 190, 150 190, 218 190" fill="none" stroke="#6A6BF5" stroke-width="2" opacity="0.55"/>
+            <path id="lane-pay" d="M342 190 C 410 190, 420 90, 505 90" fill="none" stroke="url(#teal)" stroke-width="2" opacity="0.8"/>
+            <path id="lane-ask" d="M342 190 C 410 190, 430 190, 505 190" fill="none" stroke="url(#amber)" stroke-width="2" opacity="0.8"/>
+            <path id="lane-block" d="M342 190 C 410 190, 420 290, 505 290" fill="none" stroke="url(#coral)" stroke-width="2" opacity="0.8"/>
+            <g id="gate-shield">
+              <path d="M280 118 342 141v54c0 42-26 72-62 93-36-21-62-51-62-93v-54l62-23Z" fill="rgba(106,107,245,.12)" stroke="#6A6BF5" stroke-width="2"/>
+              <path d="m262 189 13 13 24-28" fill="none" stroke="#3EC5A8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <text x="280" y="312" text-anchor="middle" class="svg-label">PayGuard</text>
+            <g class="svg-chip" id="chip-in"><rect x="28" y="172" width="118" height="36" rx="9"/><text x="87" y="195" text-anchor="middle">invoice · 1 USDC</text></g>
+            <g class="svg-chip pay" id="chip-pay"><rect x="452" y="72" width="92" height="36" rx="9"/><text x="498" y="95" text-anchor="middle">PAY</text></g>
+            <g class="svg-chip ask" id="chip-ask"><rect x="452" y="172" width="92" height="36" rx="9"/><text x="498" y="195" text-anchor="middle">ASK</text></g>
+            <g class="svg-chip block" id="chip-block"><rect x="452" y="272" width="92" height="36" rx="9"/><text x="498" y="295" text-anchor="middle">BLOCK</text></g>
+            <g id="pulses"></g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <div class="marquee" aria-label="Built on">
+      <div class="marquee-track" id="marquee-track">
+        <span>ENS</span><i>·</i><span>ENSv2</span><i>·</i><span>payguard.eth</span><i>·</i><span>north-studio.eth</span><i>·</i><span>Bloxchain</span><i>·</i><span>Governed vault</span><i>·</i><span>Time-locked approvals</span><i>·</i><span>Ethereum Sepolia</span><i>·</i><span>viem</span><i>·</i><span>Policy engine</span><i>·</i><span>PAY</span><i>·</i><span>ASK</span><i>·</i><span>BLOCK</span><i>·</i>
+      </div>
+    </div>
+
+    <section id="features" class="section">
+      <p class="kicker reveal">Features</p>
+      <h2 class="reveal">One gate, three verdicts</h2>
+      <p class="section-sub reveal">Every invoice leaves through exactly one lane.</p>
+      <div class="bento">
+        <article class="card tilt reveal" data-tilt>
+          <p class="mono">ENS identity</p>
+          <h3>Seller records, resolved</h3>
+          <p>Invoices are matched against the seller&rsquo;s on-chain ENS records before anything moves.</p>
+          <div class="demo ens-demo" aria-hidden="true">
+            <p class="typed"><span id="ens-name"></span><span class="caret"></span></p>
+            <p class="resolved" id="ens-resolved">→ 0xcF17…3650 · records match</p>
+          </div>
+          <p class="mono dim">payguard.eth · north-studio.eth</p>
+        </article>
+        <article class="card tilt reveal" data-tilt>
+          <p class="mono">Policy engine</p>
+          <h3>PAY / ASK / BLOCK</h3>
+          <p>Amount, records and verification decide the lane — deterministically, every time.</p>
+          <div class="demo chips" aria-hidden="true">
+            <span class="verdict pay" data-v="PAY">PAY</span>
+            <span class="verdict ask" data-v="ASK">ASK</span>
+            <span class="verdict block" data-v="BLOCK">BLOCK</span>
+          </div>
+          <p class="mono dim">src/core/policy.js stays the brain</p>
+        </article>
+        <article class="card tilt reveal" data-tilt>
+          <p class="mono">Bloxchain governed vault</p>
+          <h3>The agent can&rsquo;t go rogue</h3>
+          <p>The agent signer may only sign allowlisted token calls — never owner, never broadcaster.</p>
+          <div class="demo roles" aria-hidden="true">
+            <span class="role owner">Owner · human</span>
+            <span class="role agent"><span class="lockdot"></span>Agent signer · allowlisted</span>
+          </div>
+          <p class="mono dim">roles: Owner / Agent signer</p>
+        </article>
+        <article class="card tilt reveal" data-tilt>
+          <p class="mono">On-chain human approvals</p>
+          <h3>Time-locked requests</h3>
+          <p>Over-limit invoices wait as vault requests until a human approves or cancels on-chain.</p>
+          <div class="demo approve" aria-hidden="true">
+            <svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="ring-bg"/><circle cx="22" cy="22" r="18" class="ring-fg"/></svg>
+            <span class="approved">✓ approved</span>
+          </div>
+          <p class="mono dim">a person broadcasts</p>
+        </article>
+        <article class="card tilt reveal" data-tilt>
+          <p class="mono">On-chain rejection</p>
+          <h3>Off-policy calls revert</h3>
+          <p>A non-whitelisted transfer — WETH, for example — is rejected by the vault itself.</p>
+          <div class="demo revert" aria-hidden="true"><span class="revert-tag">WETH transfer · reverted</span></div>
+          <p class="mono dim">TargetNotWhitelisted · explainError</p>
+        </article>
+        <article class="card tilt reveal" data-tilt>
+          <p class="mono">Sepolia live</p>
+          <h3>Real testnet vault</h3>
+          <p>A governed vault holding Sepolia USDC, deployed and transacting on-chain.</p>
+          <div class="demo live" aria-hidden="true"><span class="livedot"></span><span id="vault-short">vault 0x06D8…8821</span></div>
+          <p class="mono dim">chain 11155111 · USDC 6 decimals</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="use-cases" class="section">
+      <p class="kicker reveal">Use cases</p>
+      <h2 class="reveal">Watch the gate work</h2>
+      <p class="section-sub reveal">Scripted scenes from real flows. They play while visible and pause offscreen.</p>
+      <div class="scenes" id="scenes"></div>
+    </section>
+
+    <section id="proof" class="section">
+      <p class="kicker reveal">Proof on-chain</p>
+      <h2 class="reveal">Every claim links somewhere</h2>
+      <p class="section-sub reveal">Rendered from the repo&rsquo;s deployment files — nothing here is hardcoded.</p>
+      <div class="proof-grid" id="proof-grid"></div>
+    </section>
+
+    <section id="how" class="section">
+      <p class="kicker reveal">How it works</p>
+      <h2 class="reveal">Four steps, one gate</h2>
+      <ol class="steps">
+        <li class="reveal"><span class="n">1</span><div><h3>Read the invoice</h3><p>Amount, recipient, asset and chain are parsed from the invoice text.</p></div></li>
+        <li class="reveal"><span class="n">2</span><div><h3>Verify the seller via ENS records</h3><p>The payee address must match the seller&rsquo;s on-chain records.</p></div></li>
+        <li class="reveal"><span class="n">3</span><div><h3>Decide PAY / ASK / BLOCK</h3><p>Small and verified pays; the rest asks a human or is blocked.</p></div></li>
+        <li class="reveal"><span class="n">4</span><div><h3>Execute through the Bloxchain vault</h3><p>Auto-pay small ones, time-locked request for approvals, guard rejects off-policy calls.</p></div></li>
+      </ol>
+      <p class="note reveal">Testnet demo. Small automatic payments are limited by PayGuard&rsquo;s policy; the vault enforces which token calls the agent may sign.</p>
+    </section>
+
+    <section class="cta reveal">
+      <h2>Stop letting agents pay blind.</h2>
+      <p>Try the live workspace on Ethereum Sepolia.</p>
+      <div class="hero-btns">
+        <a class="btn solid big" href="./app/">Launch app</a>
+        <a class="btn ghost big" href="https://github.com/Jmohak2004/payguard" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built for <a href="https://ethglobal.com/events/agenticmarkets" target="_blank" rel="noopener">ETHGlobal Agentic Markets</a> · Bloxchain · <a href="https://sepolia.app.ens.domains/payguard.eth" target="_blank" rel="noopener">ENS</a></p>
+    <p><a href="https://github.com/Jmohak2004/payguard" target="_blank" rel="noopener">GitHub</a> · <a href="./app/">Launch app</a></p>
+  </footer>
+</body>
+</html>
