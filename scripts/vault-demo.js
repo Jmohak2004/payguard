@@ -4,7 +4,7 @@
  *
  * Run: node --env-file-if-exists=.env scripts/vault-demo.js <command>
  *
- *   pay <to> <amount>               agent signs + broadcaster executes an allowed
+ *   pay <to|name.eth> <amount>      agent signs + broadcaster executes an allowed
  *                                   VAULT_TOKEN transfer; prints the Etherscan link.
  *   offpolicy <to> <amount> [--broadcast]
  *                                   agent signs a transfer of a NON-whitelisted ERC20
@@ -24,6 +24,7 @@ import { EngineBlox, GuardController, RuntimeRBAC } from '@bloxchain/sdk';
 import { createVaultClient } from '../server/vault/client.js';
 import { readVaultConfig } from '../server/vault/config.js';
 import { explainVaultError } from '../server/vault/errors.js';
+import { resolveSeller } from '../src/providers/ens.js';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const AGENT_ROLE = keccak256(toHex('AGENT_SIGNER'));
@@ -72,8 +73,23 @@ function loadConfig() {
   throw new Error('unreachable');
 }
 
-async function cmdPay(to, amountText) {
-  if (!ADDRESS_RE.test(to ?? '')) fail('pay needs a 0x recipient address: pay <to> <amount>.');
+/** Accept a 0x address or a Sepolia ENS name; names resolve live from the seller's ENS records. */
+async function resolveRecipient(to) {
+  if (ADDRESS_RE.test(to ?? '')) return to;
+  if (typeof to !== 'string' || !to.endsWith('.eth')) fail('recipient must be a 0x address or an ENS name ending in .eth.');
+  const client = createPublicClient({ chain: sepolia, transport: http(process.env.SEPOLIA_RPC_URL || undefined) });
+  try {
+    const seller = await resolveSeller({ client, name: to, chainId: sepolia.id });
+    console.log(`vault-demo: ${seller.name} resolved on Sepolia ENS to ${seller.address} (payment-preference: ${JSON.stringify(seller.preferences)}).`);
+    return seller.address;
+  } catch (err) {
+    fail(`could not resolve ${to} from ENS: ${err.shortMessage || err.message}`);
+  }
+}
+
+async function cmdPay(toInput, amountText) {
+  if (!toInput) fail('pay needs a recipient: pay <0x address | name.eth> <amount>.');
+  const to = await resolveRecipient(toInput);
   const config = loadConfig();
   if (!config.vaultAddress) fail('VAULT_ADDRESS is not set. Run scripts/vault-setup.js first, then add the printed VAULT_ADDRESS= line to .env.');
   const amount = parseHumanAmount(amountText, config.tokenDecimals);
@@ -95,8 +111,9 @@ async function cmdPay(to, amountText) {
   }
 }
 
-async function cmdOffpolicy(to, amountText, force) {
-  if (!ADDRESS_RE.test(to ?? '')) fail('offpolicy needs a 0x recipient address: offpolicy <to> <amount> [--broadcast].');
+async function cmdOffpolicy(toInput, amountText, force) {
+  if (!toInput) fail('offpolicy needs a recipient: offpolicy <0x address | name.eth> <amount> [--broadcast].');
+  const to = await resolveRecipient(toInput);
   const config = loadConfig();
   if (!config.vaultAddress) fail('VAULT_ADDRESS is not set. Run scripts/vault-setup.js first, then add the printed VAULT_ADDRESS= line to .env.');
   const offToken = process.env.VAULT_OFFPOLICY_TOKEN || DEFAULT_OFFPOLICY_TOKEN;
