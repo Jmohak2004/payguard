@@ -63,6 +63,9 @@ function checkSubmit(env, body, tokenDecimals) {
  */
 export function createVaultService({ env = process.env, client, pending } = {}) {
   const store = pending ?? createPendingStore({ env });
+  // In-process per-id approval lock: a second concurrent approve of the same
+  // id is refused before any chain call, so one request broadcasts at most once.
+  const approving = new Set();
   let liveClient;
 
   function chain() {
@@ -123,22 +126,40 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
       }
     },
 
-    /** Human approval: broadcast the stored agent-signed meta-tx with the broadcaster key. */
+    /**
+     * Human approval: the agent re-signs the same transfer (same to/amount/token)
+     * fresh — the request-time signature may be past its META_TX_DEADLINE_SEC
+     * window — and the relay broadcasts the fresh signature. The stored
+     * request-time signature is kept as proof the agent asked; the resolved
+     * record carries both broadcast outputs (txHash, explorerUrl) as text.
+     */
     async approve(body) {
       requireEnabled();
       requireFields(body, ['id']);
-      const record = await store.get(body.id);
-      if (!record || record.status !== 'pending') throw new ServiceError(409, 'This vault request is already resolved.');
-      const agent = chain();
+      if (approving.has(body.id)) throw new ServiceError(409, 'This vault request is already being approved.');
+      approving.add(body.id);
       try {
-        const signed = agent.deserializeSigned(record.signedJson);
-        const result = await agent.broadcast(signed);
-        const resolved = await store.resolve(record.id, 'approved',
-          { txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) });
-        return { status: 'approved', id: resolved.id, txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) };
-      } catch (error) {
-        if (error instanceof ServiceError) throw error;
-        return { ...explainVaultError(error), id: record.id };
+        const record = await store.get(body.id);
+        if (!record || record.status !== 'pending') throw new ServiceError(409, 'This vault request is already resolved.');
+        const agent = chain();
+        let fresh;
+        try {
+          fresh = await agent.signTransfer({ to: record.to, amount: baseUnits(record.amount, tokenDecimalsOf(env)) });
+        } catch (error) {
+          if (error instanceof ServiceError) throw error;
+          return { ...explainVaultError(error), id: record.id };
+        }
+        try {
+          const result = await agent.broadcast(fresh);
+          const resolved = await store.resolve(record.id, 'approved',
+            { txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) });
+          return { status: 'approved', id: resolved.id, txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) };
+        } catch (error) {
+          if (error instanceof ServiceError) throw error;
+          return { ...explainVaultError(error), id: record.id };
+        }
+      } finally {
+        approving.delete(body.id);
       }
     },
 
