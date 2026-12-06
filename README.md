@@ -61,7 +61,7 @@ The offline/provider-contract tests cover validation, approvals, receipts and th
 
 ## Limits and evidence
 
-The included video shows a simulated payment. The live probes establish RPC reachability, a router quote and ENS resolution. A signed swap, a seller payment, an HCS sequence, project-owned ENS records and an authenticated model or Uniswap request each require separate provider or wallet evidence.
+The included video shows a simulated payment. The live probes establish RPC reachability, a router quote and ENS resolution. Live Bloxchain vault transactions are in [docs/bloxchain-vault.md#evidence](docs/bloxchain-vault.md#evidence). A signed swap, a seller payment, an HCS sequence, project-owned ENS records and an authenticated model or Uniswap request each require separate provider or wallet evidence.
 
 Seller verification depends on independently confirming the name before saving it and on the seller publishing records. An already-compromised name can pass these checks. Testnet quotes do not represent real market prices. Duplicate protection is local to one browser profile, origin and environment. Clearing site data, using another device or sending directly from a wallet bypasses that local history. Each browser origin retains its own audit chain. Anyone who controls the local store can rewrite an unanchored history. Automated checks cover selected accessibility and security properties. No independent certification has been obtained.
 

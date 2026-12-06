@@ -66,12 +66,18 @@ npm run vault:demo -- offpolicy <to> <amount> [--broadcast]
 
 ## Evidence
 
-No live Sepolia transaction has been run; every hash is TBD.
+Live Sepolia run (chain 11155111), all verified on-chain. Vault (Bloxchain BasicAccount) [0x06D8B78EE71cF966c66BE98Fbc2C3Df83C078821](https://sepolia.etherscan.io/address/0x06D8B78EE71cF966c66BE98Fbc2C3Df83C078821); owner/broadcaster [0x8e678dB1D4830ab35e931FfA3a00B3267B3A72D8](https://sepolia.etherscan.io/address/0x8e678dB1D4830ab35e931FfA3a00B3267B3A72D8); agent [0x6A1d13f76f6EF32b5e0aB166ECF26d59b028Af25](https://sepolia.etherscan.io/address/0x6A1d13f76f6EF32b5e0aB166ECF26d59b028Af25); demo seller [0xcF17d7bcFE7Cef047D75F97F7F71e26D6CA63650](https://sepolia.etherscan.io/address/0xcF17d7bcFE7Cef047D75F97F7F71e26D6CA63650).
 
-| Item | Tx |
-| --- | --- |
-| Vault mint | TBD |
-| Policy batch txs (guard, role) | TBD |
-| Allowed transfer tx | TBD |
-| Human-approved transfer tx | TBD |
-| On-chain rejected tx | TBD |
+| Item | Tx | Result |
+| --- | --- | --- |
+| Vault mint | [0x57b0…b99](https://sepolia.etherscan.io/tx/0x57b0f2c871880a4327d601a5fd284c8436b70aebdd24545d918b75889ee24b99) | Account minted |
+| Guard batch (whitelist USDC for ERC20 transfer) | [0x4ce6…15e87](https://sepolia.etherscan.io/tx/0x4ce6e6c15cdac60e2868f067695a1e841e1e9947a5b0dbbecf163b05d5e15e87) | USDC whitelisted |
+| Role batch (AGENT_SIGNER + grants) | [0xe547…f4dc8](https://sepolia.etherscan.io/tx/0xe547716bdbf1d8251971a1167fc5e9425f7f4fc797b0f860afc827afc52f4dc8) | Role + grants applied |
+| Funding 20 USDC owner→vault | [0xe958…00a301](https://sepolia.etherscan.io/tx/0xe9580005d9b2b8fab6727010a368e975566b2e6daff62c3b5fc9923c9d00a301) | Vault funded |
+| Allowed agent transfer, 1 USDC via `vault:demo pay` | [0x69a2…eb048](https://sepolia.etherscan.io/tx/0x69a2b4a627eed35b27a5ce6911ce54a98ce94f6cbc853f2d9efc227ec32eb048) | 1 USDC paid |
+| Relay PAY auto-execute, 1 USDC via /api/vault/submit | [0xc90b…a2114](https://sepolia.etherscan.io/tx/0xc90b94df389fbaa2e85422e2118268d7dcc2347758eb2e8c6e47b472949a2114) | Auto-executed |
+| Relay ASK → human approve, 2 USDC via /api/vault/submit then /api/vault/approve | [0x34ee…0aaab8](https://sepolia.etherscan.io/tx/0x34eecff8141013864e3e1b6cfba63569397af17126ce327850262c47bf0aaab8) | Approved + executed |
+| Relay BLOCK | No transaction | Returned {status:'blocked'} |
+| Off-policy force-broadcast (agent-signed WETH transfer, not whitelisted) | [0xd013…4e934e0](https://sepolia.etherscan.io/tx/0xd013a2e601352447e1973bcd6c6f325043f696825eb6723f2806f861b4e934e0) | Reverted on-chain |
+
+The first role batch attempt mined with inner status FAILED because the SDK `GAS_ENVELOPE` inner gas is too low on live Sepolia; raising the inner gas fixed it and the retry above succeeded. The off-policy transfer was first rejected by strict simulation with `TargetNotWhitelisted` (target 0xfFf9… not whitelisted for selector 0xa9059cbb) before the force-broadcast revert.
