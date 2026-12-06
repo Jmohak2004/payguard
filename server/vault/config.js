@@ -2,6 +2,9 @@
 
 const SEPOLIA_USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
 
+/** Default vault token (Sepolia USDC) when VAULT_TOKEN is unset. */
+export const DEFAULT_VAULT_TOKEN = SEPOLIA_USDC;
+
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const PRIVKEY_RE = /^0x[a-fA-F0-9]{64}$/;
 

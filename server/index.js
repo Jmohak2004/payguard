@@ -3,6 +3,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { auditReady, createAudit } from './audit.js';
 import { extractInvoice } from './extraction.js';
 import { createUniswap } from './uniswap.js';
+import { createVaultService } from './vault/service.js';
+import { vaultEnabled } from './vault/config.js';
 import { ServiceError } from './errors.js';
 import { checkHost, localOrigin, session } from './session.js';
 import { serveStatic } from './static.js';
@@ -34,9 +36,19 @@ export function createRelay({ env = process.env, fetcher = fetch, connectAudit,
   }
   const audit = createAudit(env, connectAudit);
   const uniswap = createUniswap(env, fetcher);
+  const vault = createVaultService({ env });
   const routes = new Map([
     ['/api/audit', audit], ['/api/extract', body => extractInvoice(body, env, fetcher)],
     ['/api/uniswap/quote', uniswap.quote], ['/api/uniswap/swap', uniswap.swap],
+    ['/api/vault/status', () => {
+      const status = vault.status();
+      if (!status.enabled) throw new ServiceError(503, 'The Bloxchain vault is not configured.');
+      return status;
+    }],
+    ['/api/vault/submit', body => vault.submit(body)],
+    ['/api/vault/requests', () => vault.list()],
+    ['/api/vault/approve', body => vault.approve(body)],
+    ['/api/vault/reject', body => vault.reject(body)],
   ]);
   let started = 0;
   let active = 0;
@@ -52,7 +64,7 @@ export function createRelay({ env = process.env, fetcher = fetch, connectAudit,
       if (path === '/api/status' && req.method === 'GET') {
         const { csrfToken } = session(req, res, true);
         return json(res, 200, { extraction: Boolean(env.OPENAI_API_KEY), uniswap: Boolean(env.UNISWAP_API_KEY),
-          audit: auditReady(env), csrfToken });
+          audit: auditReady(env), vault: vaultEnabled(env), csrfToken });
       }
       if (!path.startsWith('/api/')) {
         if (!['GET', 'HEAD'].includes(req.method)) throw new ServiceError(405, 'Method unavailable.');
