@@ -2,7 +2,7 @@
 
 PayGuard checks whether an invoice pays the independently confirmed seller, prepares a testnet funding plan and asks for approval before opening a wallet. Practice mode runs locally without provider accounts. Live mode supports Hedera testnet (296) and Ethereum Sepolia (11155111).
 
-[Open PayGuard](https://jmohak2004.github.io/payguard/) · [Watch the two-minute practice walkthrough](https://jmohak2004.github.io/payguard/payguard-walkthrough.mp4) · [Provider setup](docs/providers.md) · [Local relay](docs/service.md) · [Project plan and handoff](PROJECT_PLAN.md)
+**[Live hosted demo (Sepolia, live testnet mode)](https://payguard-pied.vercel.app)** · [Open the app](https://payguard-pied.vercel.app/app/) · [Open PayGuard](https://jmohak2004.github.io/payguard/) · [Watch the two-minute practice walkthrough](https://jmohak2004.github.io/payguard/payguard-walkthrough.mp4) · [Provider setup](docs/providers.md) · [Local relay](docs/service.md) · [Project plan and handoff](PROJECT_PLAN.md)
 
 ## Run
 
@@ -44,6 +44,7 @@ Every approval is a Bloxchain transaction on a governed Sepolia vault: PAY withi
 - Agent: [payguard.eth](https://sepolia.app.ens.domains/payguard.eth). Seller: [north-studio.eth](https://sepolia.app.ens.domains/north-studio.eth).
 - Registration: [payguard.eth](https://sepolia.etherscan.io/tx/0x062a0108b1e468e3ca5a3401e4ea5f3bb64a2e5b8a7fff09608b89cb40223c96), [north-studio.eth](https://sepolia.etherscan.io/tx/0x30959db48bff2ed5761737ebb5b7f7929834f264f517a2d9efda0964eb4491de); records: [multicall](https://sepolia.etherscan.io/tx/0x3cca9ad793f064e6c13f9dbd495e7b8b7d8fff10bf0ce9673df4e02bab903634); resolver proxy [0xDEE21EE3025C27A673E6E75878b56BF13B6E1546](https://sepolia.etherscan.io/address/0xDEE21EE3025C27A673E6E75878b56BF13B6E1546).
 - The vault paid the ENS-resolved seller: [0x65a0…adde](https://sepolia.etherscan.io/tx/0x65a09850f991ef9002f300546095eb1eb919092e7103401a3ab2c8031406adde). Evidence and scripts: [docs/bloxchain-vault.md](docs/bloxchain-vault.md), `scripts/ens-register.js`, `deployments/ens-sepolia.json`.
+- Hosted demo: [https://payguard-pied.vercel.app](https://payguard-pied.vercel.app) (workspace at [https://payguard-pied.vercel.app/app/](https://payguard-pied.vercel.app/app/)), published as payguard.eth's `agent-endpoint[web]` record ([tx](https://sepolia.etherscan.io/tx/0xab82e38e12212b9510e2282095e5f1b753e418f758f0f59ff5c8206ad664df75)). Lookups and the read-only vault list are open; approve, reject and submit need a demo key. Locally, after `npm run build && npm start`, the landing page is at http://127.0.0.1:8787/ and the app is at http://127.0.0.1:8787/app/. See [docs/hosted-demo.md](docs/hosted-demo.md).
 - Probe: `AGENT_ENS=payguard.eth SELLER_ENS=north-studio.eth SELLER_CHAIN_ID=11155111 node --test test/providers.live.js`.
 
 ## Integration entry points

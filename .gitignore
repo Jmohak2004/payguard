@@ -11,3 +11,7 @@ test-results/
 playwright-report/
 .payguard-vault/
 deployments/*.local.json
+.vercel
+.env*
+
+.vercel.fluxera/

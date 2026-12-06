@@ -204,4 +204,5 @@ window.addEventListener('pageshow', event => {
 });
 
 showView(false);
-perform(() => selectMode('practice'));
+const initialMode = import.meta.env.VITE_DEFAULT_MODE === 'testnet' ? 'testnet' : 'practice';
+perform(() => selectMode(initialMode));
