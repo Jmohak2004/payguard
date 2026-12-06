@@ -7,21 +7,26 @@ import { createVaultService } from '../server/vault/service.js';
 import { createPendingStore } from '../server/vault/pending.js';
 
 const TO = '0x' + 'ab'.repeat(20);
+const REQUESTER = '0x' + 'ef'.repeat(20);
 const TX = '0x' + 'cd'.repeat(32);
+const APPROVE_TX = '0x' + 'aa'.repeat(32);
+const CANCEL_TX = '0x' + 'cc'.repeat(32);
 const ENABLED = {
   SEPOLIA_RPC_URL: 'http://127.0.0.1:8545',
   AGENT_PRIVATE_KEY: '0x' + '11'.repeat(32),
   BROADCASTER_PRIVATE_KEY: '0x' + '22'.repeat(32),
 };
 
-/** Offline fake chain: records sign/broadcast calls, mints serial numbers. */
-function fakeClient({ broadcastError } = {}) {
-  const calls = { sign: [], broadcast: [] };
+/** Offline fake chain: on-chain pending records keyed by decimal txId. */
+function fakeChain() {
+  const pending = new Map();
+  let next = 1;
+  const calls = { sign: [], broadcast: [], request: [], approve: [], cancel: [], list: 0 };
   return {
     calls,
     async signTransfer({ to, amount }) {
       calls.sign.push({ to, amount });
-      return { marker: 'signed-meta-tx', to, amount, serial: calls.sign.length };
+      return { marker: 'signed-meta-tx', serial: calls.sign.length };
     },
     serializeSigned(signed) {
       return JSON.stringify(signed);
@@ -31,19 +36,41 @@ function fakeClient({ broadcastError } = {}) {
     },
     async broadcast(signed) {
       calls.broadcast.push(signed);
-      if (broadcastError) throw broadcastError;
-      // Slight async gap so concurrent approves actually overlap.
       await new Promise(resolve => setImmediate(resolve));
       return { txHash: TX, explorerUrl: 'https://sepolia.etherscan.io/tx/' + TX };
+    },
+    async requestTransfer({ to, amount }) {
+      calls.request.push({ to, amount });
+      const txId = String(next++);
+      pending.set(txId, { txId, to, amount: String(amount), releaseTime: '9999999999', requester: REQUESTER });
+      return { status: 'pending_approval', txId, txHash: TX, explorerUrl: 'https://sepolia.etherscan.io/tx/' + TX };
+    },
+    async approveRequest(txId) {
+      await new Promise(resolve => setImmediate(resolve));
+      calls.approve.push(txId);
+      if (!pending.has(txId)) throw new Error('Unknown transaction.');
+      pending.delete(txId);
+      return { status: 'approved', txId, txHash: APPROVE_TX, explorerUrl: 'https://sepolia.etherscan.io/tx/' + APPROVE_TX };
+    },
+    async cancelRequest(txId) {
+      await new Promise(resolve => setImmediate(resolve));
+      calls.cancel.push(txId);
+      if (!pending.has(txId)) throw new Error('Unknown transaction.');
+      pending.delete(txId);
+      return { status: 'cancelled', txId, txHash: CANCEL_TX, explorerUrl: 'https://sepolia.etherscan.io/tx/' + CANCEL_TX };
+    },
+    async listPendingRequests() {
+      calls.list += 1;
+      return [...pending.values()];
     },
   };
 }
 
-async function setup(t, client) {
+async function setup(t, chain) {
   const dir = await mkdtemp(join(tmpdir(), 'payguard-vault-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const pending = createPendingStore({ env: ENABLED, dir });
-  const service = createVaultService({ env: { ...ENABLED }, client: client ?? fakeClient(), pending });
+  const service = createVaultService({ env: { ...ENABLED }, client: chain ?? fakeChain(), pending });
   return { service, pending };
 }
 
@@ -69,76 +96,112 @@ function assertJsonSafe(value) {
 }
 
 test('BLOCK never calls the chain', async t => {
-  const client = fakeClient();
-  const { service } = await setup(t, client);
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
   const result = await service.submit(submitBody({ decision: 'BLOCK', amount: '500' }));
   assert.equal(result.status, 'blocked');
-  assert.deepEqual([client.calls.sign.length, client.calls.broadcast.length], [0, 0]);
+  assert.deepEqual([chain.calls.sign.length, chain.calls.request.length], [0, 0]);
 });
 
 test('PAY under the limit signs, broadcasts and returns JSON-safe output', async t => {
-  const client = fakeClient();
-  const { service } = await setup(t, client);
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
   const result = await service.submit(submitBody({ amount: '4' }));
   assert.equal(result.status, 'executed');
   assert.equal(result.txHash, TX);
   assert.match(result.explorerUrl, /^https:\/\/sepolia\.etherscan\.io\/tx\/0x/);
-  assert.deepEqual([client.calls.sign.length, client.calls.broadcast.length], [1, 1]);
-  assert.deepEqual(client.calls.sign[0], { to: TO, amount: '4000000' });
+  assert.deepEqual([chain.calls.sign.length, chain.calls.broadcast.length], [1, 1]);
+  assert.deepEqual(chain.calls.sign[0], { to: TO, amount: '4000000' });
   assertJsonSafe(result);
 });
 
-test('over-limit PAY and ASK sign but never broadcast', async t => {
-  const client = fakeClient();
-  const { service } = await setup(t, client);
+test('over-limit PAY and ASK request on-chain and never broadcast', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
   const over = await service.submit(submitBody({ invoiceKey: 'inv-over', amount: '6' }));
   assert.equal(over.status, 'pending_approval');
-  assert.ok(over.id);
+  assert.match(over.id, /^\d+$/);
+  assert.match(over.txHash, /^0x/);
+  assert.match(over.explorerUrl, /^https:\/\/sepolia\.etherscan\.io\/tx\/0x/);
   const ask = await service.submit(submitBody({ decision: 'ASK', invoiceKey: 'inv-ask', amount: '1' }));
   assert.equal(ask.status, 'pending_approval');
-  assert.deepEqual([client.calls.sign.length, client.calls.broadcast.length], [2, 0]);
+  assert.deepEqual([chain.calls.request.length, chain.calls.broadcast.length], [2, 0]);
+  assert.deepEqual(chain.calls.request[0], { to: TO, amount: '6000000' });
+  assertJsonSafe(over);
 });
 
-test('a duplicate pending invoiceKey reuses the id without re-signing', async t => {
-  const client = fakeClient();
-  const { service } = await setup(t, client);
-  const first = await service.submit(submitBody({ invoiceKey: 'inv-dup', amount: '6' }));
-  const second = await service.submit(submitBody({ invoiceKey: 'inv-dup', amount: '6' }));
-  assert.equal(second.id, first.id);
-  assert.equal(client.calls.sign.length, 1);
+test('a duplicate pending invoiceKey is refused with 409 and does not re-request', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  await service.submit(submitBody({ invoiceKey: 'inv-dup', amount: '6' }));
+  await assert.rejects(service.submit(submitBody({ invoiceKey: 'inv-dup', amount: '6' })), /already has a pending/);
+  assert.equal(chain.calls.request.length, 1);
 });
 
-test('approve re-signs fresh, broadcasts once and marks the request approved', async t => {
-  const client = fakeClient();
-  const { service, pending } = await setup(t, client);
+test('a resolved invoiceKey may be submitted again', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  const first = await service.submit(submitBody({ invoiceKey: 'inv-again', amount: '6' }));
+  await service.approve({ id: first.id });
+  const second = await service.submit(submitBody({ invoiceKey: 'inv-again', amount: '6' }));
+  assert.equal(second.status, 'pending_approval');
+  assert.notEqual(second.id, first.id);
+});
+
+test('list reads the chain and joins metadata with token-unit amounts', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  await service.submit(submitBody({ invoiceKey: 'inv-list', seller: 'studio', amount: '6' }));
+  const entries = await service.list();
+  assert.equal(entries.length, 1);
+  assert.match(entries[0].txId, /^\d+$/);
+  assert.equal(entries[0].id, entries[0].txId);
+  assert.equal(entries[0].to, TO);
+  assert.equal(entries[0].amount, '6');
+  assert.equal(entries[0].amountBaseUnits, '6000000');
+  assert.equal(entries[0].invoiceKey, 'inv-list');
+  assert.equal(entries[0].seller, 'studio');
+  assert.deepEqual(entries[0].reasons, ['verified']);
+  assert.equal(entries[0].status, 'pending');
+  assertJsonSafe(entries);
+});
+
+test('approve calls the client once and resolves the on-chain request', async t => {
+  const chain = fakeChain();
+  const { service, pending } = await setup(t, chain);
   const { id } = await service.submit(submitBody({ invoiceKey: 'inv-ok', amount: '6' }));
-  const stored = await pending.get(id);
   const approved = await service.approve({ id });
   assert.equal(approved.status, 'approved');
   assert.equal(approved.id, id);
-  assert.equal(approved.txHash, TX);
+  assert.equal(approved.txHash, APPROVE_TX);
   assert.match(approved.explorerUrl, /^https:\/\/sepolia\.etherscan\.io\/tx\/0x/);
-  // One sign at request time (serial 1), one fresh sign at approval (serial 2);
-  // the broadcast carries the fresh signature, not the stored one.
-  assert.equal(client.calls.sign.length, 2);
-  assert.equal(client.calls.broadcast.length, 1);
-  assert.equal(client.calls.broadcast[0].serial, 2);
-  assert.deepEqual({ to: client.calls.sign[1].to, amount: client.calls.sign[1].amount }, { to: TO, amount: '6000000' });
+  assert.deepEqual(chain.calls.approve, [id]);
+  assert.deepEqual(chain.calls.broadcast.length, 0);
   assertJsonSafe(approved);
-  const record = await pending.get(id);
-  assert.equal(record.status, 'approved');
-  assert.equal(record.txHash, TX);
-  assert.equal(typeof record.explorerUrl, 'string');
-  // The request-time signature is kept as proof the agent asked.
-  assert.equal(JSON.parse(record.signedJson).serial, 1);
+  assert.deepEqual(await service.list(), []);
+  assert.deepEqual(await pending.list(), []);
 });
 
-test('a concurrent double-approve broadcasts exactly once', async t => {
-  const client = fakeClient();
-  const { service } = await setup(t, client);
+test('reject cancels on-chain via the client', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-no', amount: '6' }));
+  const cancelled = await service.reject({ id });
+  assert.deepEqual(cancelled.status, 'cancelled');
+  assert.equal(cancelled.id, id);
+  assert.equal(cancelled.txHash, CANCEL_TX);
+  assert.match(cancelled.explorerUrl, /^https:\/\/sepolia\.etherscan\.io\/tx\/0x/);
+  assert.deepEqual(chain.calls.cancel, [id]);
+  assert.deepEqual([chain.calls.sign.length, chain.calls.broadcast.length], [0, 0]);
+  assert.deepEqual(await service.list(), []);
+});
+
+test('a concurrent double-approve decides exactly once', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
   const { id } = await service.submit(submitBody({ invoiceKey: 'inv-race', amount: '6' }));
   const [first, second] = await Promise.allSettled([service.approve({ id }), service.approve({ id })]);
-  assert.equal(client.calls.broadcast.length, 1);
+  assert.equal(chain.calls.approve.length, 1);
   const winners = [first, second].filter(outcome => outcome.status === 'fulfilled');
   const losers = [first, second].filter(outcome => outcome.status === 'rejected');
   assert.equal(winners.length, 1);
@@ -147,63 +210,61 @@ test('a concurrent double-approve broadcasts exactly once', async t => {
   assert.match(String(losers[0].reason?.message || losers[0].reason), /already/);
 });
 
-test('reject never calls the chain', async t => {
-  const client = fakeClient();
-  const { service, pending } = await setup(t, client);
-  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-no', amount: '6' }));
-  const signs = client.calls.sign.length;
-  const rejected = await service.reject({ id });
-  assert.deepEqual(rejected, { status: 'rejected', id });
-  assert.deepEqual([client.calls.sign.length, client.calls.broadcast.length], [signs, 0]);
-  assert.equal((await pending.get(id)).status, 'rejected');
+test('a concurrent approve+reject decides exactly once', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-race2', amount: '6' }));
+  const [first, second] = await Promise.allSettled([service.approve({ id }), service.reject({ id })]);
+  assert.equal(chain.calls.approve.length + chain.calls.cancel.length, 1);
+  assert.equal([first, second].filter(outcome => outcome.status === 'fulfilled').length, 1);
+  assert.equal([first, second].filter(outcome => outcome.status === 'rejected').length, 1);
 });
 
-test('approve and reject refuse non-pending and unknown ids', async t => {
-  const client = fakeClient();
-  const { service } = await setup(t, client);
+test('approve and reject refuse malformed, unknown and resolved ids', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
   const { id } = await service.submit(submitBody({ invoiceKey: 'inv-done', amount: '6' }));
   await service.reject({ id });
   await assert.rejects(service.approve({ id }), /already resolved/);
   await assert.rejects(service.reject({ id }), /already resolved/);
-  await assert.rejects(service.approve({ id: '123e4567-e89b-12d3-a456-426614174000' }), /Unknown vault request|already resolved/);
-  await assert.rejects(service.reject({ id: '123e4567-e89b-12d3-a456-426614174000' }), /Unknown vault request|already resolved/);
+  await assert.rejects(service.approve({ id: '99999' }), /already resolved/);
+  await assert.rejects(service.reject({ id: '99999' }), /already resolved/);
+  for (const bad of ['abc', '0x7', '', '-1', '1.5', '9'.repeat(31)]) {
+    await assert.rejects(service.approve({ id: bad }), /transaction id/);
+    await assert.rejects(service.reject({ id: bad }), /transaction id/);
+  }
+  await assert.rejects(service.approve({}), /expected format|fields/);
 });
 
-test('a failing re-sign returns the explained rejection and leaves the request pending', async t => {
-  const client = fakeClient();
-  const { service, pending } = await setup(t, client);
-  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-resign', amount: '6' }));
-  const signs = client.calls.sign.length;
-  client.signTransfer = async () => { throw new Error('agent key offline'); };
-  const result = await service.approve({ id });
+test('a failing request returns the explained rejection and stores nothing', async t => {
+  const chain = fakeChain();
+  const { service, pending } = await setup(t, chain);
+  chain.requestTransfer = async () => { throw new Error('agent key offline'); };
+  const result = await service.submit(submitBody({ invoiceKey: 'inv-req-fail', amount: '6' }));
   assert.equal(result.status, 'rejected');
-  assert.equal(result.id, id);
   assert.equal(result.errorName, 'Unknown');
   assert.ok(result.hint);
-  assert.equal(client.calls.sign.length, signs);
-  assert.equal(client.calls.broadcast.length, 0);
-  assert.equal((await pending.get(id)).status, 'pending');
+  assert.deepEqual(await pending.list(), []);
 });
 
-test('a broadcast failure explains the chain error and reverts to pending', async t => {
-  const client = fakeClient();
-  const { service, pending } = await setup(t, client);
+test('an approve chain failure explains the error and leaves the request pending', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
   const { id } = await service.submit(submitBody({ invoiceKey: 'inv-flaky', amount: '6' }));
   const recognised = Object.assign(new Error('reverted on chain'), { data: { errorName: 'TargetNotWhitelisted' } });
-  client.broadcast = async signed => { client.calls.broadcast.push(signed); throw recognised; };
+  chain.approveRequest = async () => { throw recognised; };
   const result = await service.approve({ id });
   assert.equal(result.status, 'rejected');
   assert.equal(result.errorName, 'TargetNotWhitelisted');
   assert.match(result.hint, /allowlisted/);
-  assert.equal((await pending.get(id)).status, 'pending');
-  // A later approval can still succeed: nothing was broadcast.
-  client.broadcast = async signed => { client.calls.broadcast.push(signed); return { txHash: TX, explorerUrl: 'https://x/' + TX }; };
-  assert.equal((await service.approve({ id })).status, 'approved');
+  assert.equal(result.id, id);
+  assert.equal((await service.list()).length, 1);
 });
 
 test('a submit-time broadcast failure returns a generic explained rejection', async t => {
-  const client = fakeClient({ broadcastError: new Error('relay unreachable') });
-  const { service } = await setup(t, client);
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  chain.broadcast = async () => { throw new Error('relay unreachable'); };
   const result = await service.submit(submitBody({ amount: '1' }));
   assert.equal(result.status, 'rejected');
   assert.equal(result.errorName, 'Unknown');
@@ -211,14 +272,14 @@ test('a submit-time broadcast failure returns a generic explained rejection', as
 });
 
 test('a disabled vault refuses service calls and reports itself off', async t => {
-  // Service-level only: this sandbox denies listening sockets, so the relay
-  // HTTP layer (/api/status vault:false, vault routes 503) is not exercised here.
+  // This sandbox denies listening sockets, so the relay HTTP layer
+  // (/api/status vault:false, vault routes 503) is not exercised here.
   const dir = await mkdtemp(join(tmpdir(), 'payguard-vault-off-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const off = createVaultService({ env: {}, pending: createPendingStore({ env: {}, dir }) });
   assert.equal(off.status().enabled, false);
   await assert.rejects(off.submit(submitBody()), /not configured/);
-  await assert.rejects(off.approve({ id: '123e4567-e89b-12d3-a456-426614174000' }), /not configured/);
-  await assert.rejects(off.reject({ id: '123e4567-e89b-12d3-a456-426614174000' }), /not configured/);
+  await assert.rejects(off.approve({ id: '7' }), /not configured/);
+  await assert.rejects(off.reject({ id: '7' }), /not configured/);
   await assert.rejects(off.list(), /not configured/);
 });
