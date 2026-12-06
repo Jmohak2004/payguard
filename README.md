@@ -37,7 +37,7 @@ The UI and decision engine run in the browser. IndexedDB serializes competing ta
 
 ## Bloxchain payment vault
 
-PAY at or under the auto-limit auto-executes from a governed Bloxchain BasicAccount on Sepolia: the agent signs a USDC transfer meta-tx and the relay broadcasts it. ASK (or PAY above the limit) becomes a stored request a human broadcasts from Activity. BLOCK never touches the chain. Off-policy targets are rejected on-chain. [Vault setup, roles and demo](docs/bloxchain-vault.md)
+Every approval is a Bloxchain transaction on a governed Sepolia vault: PAY within the limit executes from the governed vault; ASK becomes a pending on-chain request in the vault that the owner approves or cancels on-chain; BLOCK never touches the chain. [Vault setup, roles and demo](docs/bloxchain-vault.md)
 
 ## Live ENS identity (Ethereum Sepolia, ENSv2)
 
