@@ -15,7 +15,8 @@ export async function serveStatic(req, res, root, path) {
   if (name.includes('\\') || name.includes('\0') || name.split('/').some(segment => segment.startsWith('.'))) {
     throw new ServiceError(404, 'File unavailable.');
   }
-  if (name === '/') name = '/index.html';
+  if (name === '/app') name = '/app/index.html';
+  if (name.endsWith('/') && !name.includes('//')) name = `${name}index.html`;
   try {
     const directory = await realpath(root);
     const target = await realpath(join(directory, name));
