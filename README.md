@@ -1,9 +1,63 @@
 # PayGuard
 
-A bill-paying agent that checks an invoice pays the real seller before any money moves.
+PayGuard checks whether an invoice pays the independently confirmed seller, prepares a testnet funding plan and asks for approval before opening a wallet. Practice mode runs locally without provider accounts. Live mode supports Hedera testnet (296) and Ethereum Sepolia (11155111).
 
-Built for ETHGlobal Agentic Markets (December 2026).
+[Open PayGuard](https://jmohak2004.github.io/payguard/) · [Watch the two-minute practice walkthrough](docs/media/payguard-walkthrough.mp4) · [Provider setup](docs/providers.md) · [Local relay](docs/service.md) · [Project plan and handoff](PROJECT_PLAN.md)
 
-**Status:** planning only. No application code yet.
+## Run
 
-Design: [docs/superpowers/specs/2026-12-03-payguard-design.md](docs/superpowers/specs/2026-12-03-payguard-design.md)
+Use Node 24 and npm. From the repository root run:
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm start
+```
+
+Open **http://127.0.0.1:8787**. In **Sellers**, enter a practice ENS name, choose a network and limit, and confirm the independent identity check. In **Workspace**, select the seller, click **Use practice invoice**, then **Verify invoice**. Inspect the recipient and funding plan, approve, and open **Activity** for the receipt. Changing the payee or submitting the same paid invoice demonstrates a block. Raising the amount above the saved limit demonstrates a review request.
+
+For development use `npm run dev`. The Vite server proxies local API calls to port 8787. Copy `.env.example` to `.env` before configuring any optional providers. Browser-exposed `VITE_SEPOLIA_RPC` and `VITE_HEDERA_RPC` can override the public RPC URLs at build time. Keep provider secrets in the local relay. Only the contents of `dist/` belong on a static web host.
+
+## Invoice input
+
+Paste JSON, enter one labeled field per line, or import a UTF-8 TXT or JSON file up to 16 KiB. Required fields are `seller`, `number`, `address`, `chainId`, `token`, `amount` and `due`. Use an exact decimal string for the amount and YYYY-MM-DD for the date. The asset is `native` or a token contract address. **Use practice invoice** generates a valid copy for the selected practice seller. In live mode a separate checkbox authorizes sending free text to the configured extraction service.
+
+## How payment works
+
+| Stage | Behavior |
+| --- | --- |
+| Confirm seller | Save the independently obtained ENS name, payment chain, asset and per-invoice limit. Live mode reads a chain-specific address, asset metadata and the binary payment-preference record. |
+| Verify | BLOCK covers recipient mismatches and duplicate or pending bills. ASK covers missing or changed records, unresolved funding and invoices over the saved limit. Only PAY can produce an approval. |
+| Plan | Pay from an existing balance when possible. A token shortfall within 48 hours of the UTC due date triggers an exact-output native-to-token quote. The plan shows a 0.50% slippage cap and estimated network fee. Earlier shortfalls wait for a later review. |
+| Approve | The desk binds a single-use approval to the invoice, saved contact revision, wallet and transaction. It checks current records again and atomically reserves the invoice number before wallet submission. Funding a shortfall and paying the seller require separate approvals. |
+| Reconcile | Pending or unknown wallet outcomes remain reserved. Activity can verify a recovered transaction hash against the approved call, amount and wallet. Token delivery requires matching transfer logs. |
+| Audit | Each decision appends a SHA-256-linked event to local storage. A configured local relay submits the digest to a Hedera testnet topic and records its consensus receipt. Pending digests can be retried from Activity. |
+
+The UI and decision engine run in the browser. IndexedDB serializes competing tabs for the same origin. The optional loopback Node service handles model extraction, authenticated Uniswap requests and HCS operator signing. Invoice payment keys stay with the user's wallet. The system assumes a trusted browser and local operator. [Transaction authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html)
+
+## Integration entry points
+
+- ENSv2 resolution and unsigned record provisioning are in [ens.js](src/providers/ens.js) and [records.js](src/providers/records.js). [ENS and provider guide](docs/providers.md)
+- Hedera exact-output pricing and wallet call construction are in [saucerswap.js](src/providers/saucerswap.js). Digest anchoring and uncertain-send recovery are in [audit.js](server/audit.js).
+- The Uniswap quote request starts at [server/uniswap.js line 21](https://github.com/Jmohak2004/payguard/blob/main/server/uniswap.js#L21), swap construction at [line 48](https://github.com/Jmohak2004/payguard/blob/main/server/uniswap.js#L48), browser binding at [src/providers/uniswap.js line 6](https://github.com/Jmohak2004/payguard/blob/main/src/providers/uniswap.js#L6), and command validation at [uniswap-calldata.js line 37](https://github.com/Jmohak2004/payguard/blob/main/src/providers/uniswap-calldata.js#L37). [Integration feedback](FEEDBACK.md)
+
+## Verify
+
+```sh
+npm test
+npm run build
+npx --no-install playwright install chromium
+npm run test:browser
+npm run test:live
+npm audit --audit-level=high
+```
+
+The offline/provider-contract tests cover validation, approvals, receipts and the local relay. Playwright checks the built app, cross-tab double approvals, mobile layout and automated accessibility rules on all three primary views. The read-only live probes discover a Hedera liquidity pool and resolve the official ENS readiness name on Sepolia. Set registered project names to run the two additional probes in the provider guide. The GitHub verification workflow requires no provider credentials. [Accessibility criteria used by browser checks](https://www.w3.org/TR/WCAG22/)
+
+## Limits and evidence
+
+The included video shows a simulated payment. The live probes establish RPC reachability, a router quote and ENS resolution. A signed swap, a seller payment, an HCS sequence, project-owned ENS records and an authenticated model or Uniswap request each require separate provider or wallet evidence.
+
+Seller verification depends on independently confirming the name before saving it and on the seller publishing records. An already-compromised name can pass these checks. Testnet quotes do not represent real market prices. Duplicate protection is local to one browser profile, origin and environment. Clearing site data, using another device or sending directly from a wallet bypasses that local history. Each browser origin retains its own audit chain. Anyone who controls the local store can rewrite an unanchored history. Automated checks cover selected accessibility and security properties. No independent certification has been obtained.
+
+[Original project design](docs/superpowers/specs/2026-12-03-payguard-design.md) · [MIT license](LICENSE)
