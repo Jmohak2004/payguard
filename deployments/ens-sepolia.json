@@ -33,12 +33,16 @@
     "mintMockUsdc": {
       "txHash": "0x3fa46b8503361e6eefb9b59f85fde934e5071c7d852d20da47654aed8b1b883e",
       "explorerUrl": "https://sepolia.etherscan.io/tx/0x3fa46b8503361e6eefb9b59f85fde934e5071c7d852d20da47654aed8b1b883e"
+    },
+    "updateAgentEndpoint": {
+      "txHash": "0xf909aaafaa3c7ae4453dbc1a99ddbe42dd64bb67a35323badc7ff2945de5aec0",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0xf909aaafaa3c7ae4453dbc1a99ddbe42dd64bb67a35323badc7ff2945de5aec0"
     }
   },
   "resolver": "0xDEE21EE3025C27A673E6E75878b56BF13B6E1546",
   "agent": {
     "name": "payguard.eth",
-    "endpoint": "https://github.com/Jmohak2004/payguard"
+    "endpoint": "https://payguard-demo-steel.vercel.app/"
   },
   "seller": {
     "name": "north-studio.eth",
@@ -55,5 +59,10 @@
     "amount": "1",
     "txHash": "0x65a09850f991ef9002f300546095eb1eb919092e7103401a3ab2c8031406adde",
     "explorerUrl": "https://sepolia.etherscan.io/tx/0x65a09850f991ef9002f300546095eb1eb919092e7103401a3ab2c8031406adde"
+  },
+  "hostedDemo": {
+    "url": "https://payguard-demo-steel.vercel.app",
+    "host": "Vercel",
+    "updatedAt": "2026-12-06T14:47:10.190Z"
   }
 }
