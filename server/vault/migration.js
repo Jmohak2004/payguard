@@ -120,6 +120,32 @@ export function needsApprovalsMigration(permissions) {
 }
 
 /**
+ * Merge a fresh deployment record over the previous deployments/sepolia.json
+ * contents. Pure: no I/O. Step keys (mint, guardBatch, roleBatch,
+ * approvalsMigration) keep their previous value when the current run skipped
+ * the step (null/undefined); unknown top-level keys (e.g. demo,
+ * approvalsMigration extras, agentFunding) are preserved; every other
+ * current-run key overwrites; updatedAt is refreshed.
+ * @param {object|null} previous parsed previous file contents (or null)
+ * @param {object} current what this run actually did (skipped steps are null/undefined)
+ * @returns {object} merged record to write
+ */
+export function mergeDeploymentRecord(previous, current) {
+  const prev = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {};
+  const cur = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
+  const merged = { ...prev };
+  for (const [key, value] of Object.entries(cur)) {
+    if (value === undefined) continue;
+    merged[key] = value;
+  }
+  for (const key of ['mint', 'guardBatch', 'roleBatch', 'approvalsMigration']) {
+    if (merged[key] == null && prev[key] != null) merged[key] = prev[key];
+  }
+  merged.updatedAt = typeof cur.updatedAt === 'string' && cur.updatedAt ? cur.updatedAt : new Date().toISOString();
+  return merged;
+}
+
+/**
  * Resolve a grant's role key to its on-chain role hash.
  * @param {'agent'|'owner'|'broadcaster'} role
  */

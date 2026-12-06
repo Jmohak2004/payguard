@@ -51,6 +51,7 @@ import {
 import {
   buildApprovalsMigrationActions,
   buildFreshVaultGrants,
+  mergeDeploymentRecord,
   needsApprovalsMigration,
   roleHashFor,
 } from '../server/vault/migration.js';
@@ -361,29 +362,23 @@ async function main() {
   }
 
   mkdirSync(dirname(deploymentsPath), { recursive: true });
-  writeFileSync(
-    deploymentsPath,
-    `${JSON.stringify(
-      {
-        chainId: SEPOLIA_CHAIN_ID,
-        vault,
-        token,
-        tokenDecimals: config.tokenDecimals,
-        owner: owner.address,
-        broadcaster: broadcaster.address,
-        agent: agent.address,
-        agentRole: AGENT_ROLE,
-        catalog,
-        mint: txLinks.mint,
-        guardBatch: guardTx,
-        roleBatch: roleTx,
-        approvalsMigration,
-        updatedAt: new Date().toISOString(),
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  const merged = mergeDeploymentRecord(previous, {
+    chainId: SEPOLIA_CHAIN_ID,
+    vault,
+    token,
+    tokenDecimals: config.tokenDecimals,
+    owner: owner.address,
+    broadcaster: broadcaster.address,
+    agent: agent.address,
+    agentRole: AGENT_ROLE,
+    catalog,
+    mint: txLinks.mint,
+    guardBatch: guardTx,
+    roleBatch: roleTx,
+    approvalsMigration,
+    updatedAt: new Date().toISOString(),
+  });
+  writeFileSync(deploymentsPath, `${JSON.stringify(merged, null, 2)}\n`);
   console.log(`vault-setup: wrote ${deploymentsPath}`);
   console.log(`VAULT_ADDRESS=${vault}`);
   if (fundAmount === null) {
