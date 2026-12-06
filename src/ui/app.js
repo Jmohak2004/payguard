@@ -1,8 +1,9 @@
 import './theme.css';
 import {createDesk} from '../desk.js';
+import {relayPost, relayStatus} from '../../server/client.js';
 import {byId, fields, note, showView} from './elements.js';
 import {chosenContact, renderContacts} from './contacts.js';
-import {renderActivity} from './activity.js';
+import {announceVaultResult, clearVault, renderActivity, renderVaultRequests, vaultHost} from './activity.js';
 import {renderReceipt, renderReview} from './review.js';
 
 let desk;
@@ -25,6 +26,39 @@ async function refresh() {
     await refresh();
     note('Audit digest anchored to Hedera Consensus Service.');
   }));
+  await refreshVault();
+}
+
+async function vaultAvailable() {
+  try {
+    return (await relayStatus()).vault === true;
+  } catch {
+    return false;
+  }
+}
+
+async function vaultActions() {
+  if (!await vaultAvailable()) return undefined;
+  return { submit: payload => relayPost('/api/vault/submit', payload) };
+}
+
+async function refreshVault(announce) {
+  if (!await vaultAvailable()) {
+    clearVault();
+    return;
+  }
+  try {
+    const live = renderVaultRequests(vaultHost(), await relayPost('/api/vault/requests', {}), decideVault);
+    if (announce) announceVaultResult(live, announce);
+  } catch {
+    clearVault();
+  }
+}
+
+function decideVault(id, kind) {
+  return perform(async () => {
+    await refreshVault(await relayPost('/api/vault/' + kind, { id }));
+  });
 }
 
 async function perform(action) {
@@ -131,7 +165,7 @@ byId('review-form').addEventListener('submit', event => {
     const contact = chosenContact(snapshot.contacts);
     const result = await desk.review(invoice, contact ?? null);
     await refresh();
-    renderReview(invoice, result, mode, approve);
+    renderReview(invoice, result, mode, approve, await vaultActions());
   });
 });
 
