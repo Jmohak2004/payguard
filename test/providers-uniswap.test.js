@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { encodeAbiParameters, encodeFunctionData, parseAbiParameters, zeroAddress } from 'viem'
-import { EXECUTE_ABI, SEPOLIA_ROUTER, SEPOLIA_WETH, validateSwapCalldata } from '../src/providers/uniswap-calldata.js'
+import { decodeFunctionData, encodeAbiParameters, encodeFunctionData, parseAbiParameters, zeroAddress } from 'viem'
+import { EXECUTE_ABI, SEPOLIA_ROUTER, SEPOLIA_WETH, storedSwapOutput, validateSwapCalldata } from '../src/providers/uniswap-calldata.js'
 import { quoteUniswap } from '../src/providers/uniswap.js'
 
 const account = '0x1111111111111111111111111111111111111111'
@@ -24,6 +24,13 @@ function calldata({
 function transaction(options = {}) {
   return { chainId: 11155111, from: account, to: SEPOLIA_ROUTER, value: '1010', data: calldata(options) }
 }
+test('split exact-output legs recover the purchased amount for pre-upgrade attempts', () => {
+  const { args: [, inputs, deadline] } = decodeFunctionData({ abi: EXECUTE_ABI, data: calldata({ output: 5n, maximum: 505n }) })
+  const data = encodeFunctionData({ abi: EXECUTE_ABI, functionName: 'execute',
+    args: ['0x0b01010c04', [inputs[0], inputs[1], inputs[1], inputs[2], inputs[3]], deadline] })
+  assert.equal(storedSwapOutput(data), 10n)
+  assert.equal(validateSwapCalldata({ swap: { ...transaction(), data }, account, token, amountOut: 10n, ceiling: 1010n }).value, 1010n)
+})
 test('Uniswap prepares a V3 exact output transaction with a validated refund and native spending cap', async () => {
   const paths = []
   const post = async (path, body) => {

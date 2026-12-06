@@ -63,7 +63,14 @@ export async function createDesk(mode, options = {}) {
   }
   async function current(invoice, contact) {
     if (!contact) return null;
-    try { return await network.resolve({ name: contact.name, chainId: invoice.chainId, token: invoice.token }, contact); }
+    try {
+      const [records, metadata] = await Promise.all([
+        network.resolve({ name: contact.name, chainId: invoice.chainId, token: invoice.token }, contact),
+        network.metadata(invoice.chainId, invoice.token)
+      ]);
+      if (metadata.decimals !== contact.decimals || metadata.symbol !== contact.symbol) return null;
+      return records;
+    }
     catch { return null; }
   }
 

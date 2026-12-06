@@ -42,5 +42,6 @@ export async function prepareFunding(invoice, contact, deps = {}) {
     client.estimateGas({ ...transaction, account }), client.getGasPrice()
   ]);
   if (nativeBalance < transaction.value + gas * price) throw new Error('Insufficient native balance for this transaction and its estimated fee.');
-  return { action, account, transaction, expiresAt, plan: plan + ' Estimated network fee ' + formatEther(gas * price) + ' ' + symbol + '.' };
+  return { action, account, transaction, expiresAt, fundingUnits: action === 'fund' ? amount - balance : undefined,
+    plan: plan + ' Estimated network fee ' + formatEther(gas * price) + ' ' + symbol + '.' };
 }

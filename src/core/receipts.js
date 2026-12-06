@@ -1,4 +1,14 @@
-import { erc20Abi, isAddressEqual, parseEventLogs } from 'viem';
+import { decodeFunctionData, erc20Abi, isAddressEqual, parseEventLogs } from 'viem';
+import { SAUCER_ABI } from '../providers/saucerswap.js';
+import { storedSwapOutput } from '../providers/uniswap-calldata.js';
+
+function expectedFunding(payment) {
+  if (payment.fundingUnits !== undefined) return BigInt(payment.fundingUnits);
+  if (payment.chainId === 11155111) return storedSwapOutput(payment.transaction.data);
+  const call = decodeFunctionData({ abi: SAUCER_ABI, data: payment.transaction.data });
+  if (call.functionName !== 'swapETHForExactTokens') throw new Error('Unknown saved funding call.');
+  return call.args[0];
+}
 
 export async function checkReceipt(payment, client, hash = payment.hash) {
   if (!/^0x[0-9a-fA-F]{64}$/.test(hash ?? '')) throw new Error('Supply the transaction hash from wallet history to reconcile this attempt.');
@@ -18,9 +28,14 @@ export async function checkReceipt(payment, client, hash = payment.hash) {
   }
   if (receipt.status === 'reverted') return 'failed';
   if (receipt.status !== 'success') throw new Error('Receipt status is unavailable.');
-  if (payment.action === 'fund') return 'funded';
   if (payment.token !== 'native') {
     const logs = parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: receipt.logs });
+    if (payment.action === 'fund') {
+      const received = logs.filter(log => isAddressEqual(log.address, payment.token) && isAddressEqual(log.args.to, payment.account))
+        .reduce((sum, log) => sum + log.args.value, 0n);
+      if (received !== expectedFunding(payment)) throw new Error('Purchased token delivery could not be verified.');
+      return 'funded';
+    }
     const matching = logs.filter(log => isAddressEqual(log.address, payment.token) &&
       isAddressEqual(log.args.from, payment.account) && isAddressEqual(log.args.to, payment.address));
     const delivered = matching.reduce((sum, log) => sum + log.args.value, 0n);

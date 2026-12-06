@@ -16,6 +16,7 @@ export function reserve(state, intent, mode, firstBlock, now) {
   if (mode === 'testnet') {
     payment.transaction = { ...prepared.transaction, value: prepared.transaction.value.toString() };
     payment.account = prepared.account;
+    if (prepared.action === 'fund') payment.fundingUnits = prepared.fundingUnits.toString();
     payment.firstBlock = firstBlock.toString();
   }
   state.payments.push(payment);

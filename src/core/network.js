@@ -10,7 +10,9 @@ export function publicClient(chainId) {
   supportedChain(chainId);
   if (!clients.has(chainId)) {
     const chain = chains[chainId];
-    const endpoint = chainId === sepolia.id ? import.meta.env?.VITE_SEPOLIA_RPC : import.meta.env?.VITE_HEDERA_RPC;
+    const endpoint = chainId === sepolia.id
+      ? import.meta.env?.VITE_SEPOLIA_RPC || 'https://ethereum-sepolia-rpc.publicnode.com'
+      : import.meta.env?.VITE_HEDERA_RPC || 'https://testnet.hashio.io/api';
     clients.set(chainId, createPublicClient({ chain, transport: http(endpoint || undefined, { timeout: 12000, retryCount: 1 }), cacheTime: 0 }));
   }
   return clients.get(chainId);

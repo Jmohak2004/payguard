@@ -23,6 +23,17 @@ function readInput(parameters, data) {
   return values
 }
 
+// Earlier saved approvals retain the signed router calldata and exact-output legs.
+export function storedSwapOutput(data) {
+  const { args: [commands, inputs] } = decodeFunctionData({ abi: EXECUTE_ABI, data })
+  check(/^0x0b(?:01){1,8}0c(?:04)?$/.test(commands) && inputs.length * 2 + 2 === commands.length)
+  let output = 0n
+  for (let i = 1; commands.slice(2 + i * 2, 4 + i * 2) === '01'; i++) {
+    output += readInput(trade, inputs[i])[1]
+  }
+  return output
+}
+
 export function validateSwapCalldata({ swap, account, token, amountOut, ceiling, now = Date.now() }) {
   check(swap?.chainId === SEPOLIA && isAddressEqual(requireAddress(swap.to, 'router'), SEPOLIA_ROUTER))
   check(isAddressEqual(requireAddress(swap.from, 'wallet'), account))
