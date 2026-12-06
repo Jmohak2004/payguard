@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createDesk } from '../src/desk.js';
+import { emptyState } from '../src/core/store.js';
+import { dispatch } from '../src/core/wallet.js';
+
+const payee = '0x' + '12'.repeat(20);
+const hash = '0x' + 'ef'.repeat(32);
+async function setup() {
+  const data = emptyState();
+  let time = Date.now();
+  const network = {
+    resolve: async ({ name, chainId, token }) => ({ name, address: payee, preferences: [{ chainId, token }], rawPreference: 'v1' }),
+    metadata: async () => ({ symbol: 'HBAR', decimals: 8 }),
+    prepare: async invoice => ({ action:'pay', account:payee, plan:'Direct payment', transaction:{ chainId:296, to:invoice.address, value:1n, data:'0x' } }),
+    preflight: async () => 10n, send: async () => hash, receipt: async () => 'paid'
+  };
+  const store = { read: async () => structuredClone(data), update: async fn => structuredClone(fn(data)) };
+  const desk = await createDesk('testnet', { network, store, now: () => time });
+  const input = { name:'studio.eth', chainId:296, token:'native', limit:'2', confirmed:true };
+  const contact = await desk.saveContact(input);
+  const invoice = JSON.parse(desk.sample(contact));
+  return { desk, network, input, contact, invoice, advance: () => { time += 91000; } };
+}
+
+test('an approved attempt is single-use and settles exactly once', async () => {
+  const {desk,contact,invoice} = await setup();
+  const {decision,approvalId} = await desk.review(invoice,contact);
+  assert.equal(decision,'PAY');
+  assert.equal((await desk.approve(approvalId)).status,'paid');
+  await assert.rejects(desk.approve(approvalId), /expired or already used/);
+  assert.equal((await desk.review(invoice,contact)).decision,'BLOCK');
+  assert.equal((await desk.snapshot()).payments.length,1);
+});
+test('selection, approval expiry and reconfirmation invalidate stale intent', async () => {
+  const {desk,contact,invoice,input,advance} = await setup();
+  assert.equal((await desk.review(invoice,null)).decision,'ASK');
+  assert.equal((await desk.review({...invoice,seller:'else.eth'},contact)).decision,'BLOCK');
+  const a = await desk.review(invoice,contact);
+  advance();
+  await assert.rejects(desk.approve(a.approvalId),/expired/);
+  const b = await desk.review(invoice,contact);
+  await desk.saveContact(input);
+  await assert.rejects(desk.approve(b.approvalId),/changed/);
+});
+test('approval re-resolves seller and checks asset metadata before invoking the wallet', async () => {
+  const {desk,network,contact,invoice} = await setup();
+  const {approvalId} = await desk.review(invoice,contact);
+  const original = network.resolve;
+  network.resolve = async args => ({...await original(args), rawPreference:'v2'});
+  await assert.rejects(desk.approve(approvalId),/records changed/);
+  network.resolve = original;
+  network.metadata = async () => ({ symbol:'TOK',decimals:6 });
+  assert.equal((await desk.review(invoice,contact)).decision,'ASK');
+  assert.equal((await desk.snapshot()).payments.length,0);
+});
+test('unknown submission stays reserved and receipt recovery never dispatches again', async () => {
+  const {desk,network,contact,invoice} = await setup();
+  let sends = 0;
+  network.send = async () => { sends++; throw new Error('Wallet lost connection'); };
+  const {approvalId} = await desk.review(invoice,contact);
+  await assert.rejects(desk.approve(approvalId),/outcome is unknown/);
+  const [row] = (await desk.snapshot()).payments;
+  assert.equal(row.status,'dispatching');
+  assert.equal((await desk.review(invoice,contact)).decision,'BLOCK');
+  assert.equal((await desk.reconcile(row.id, hash)).status,'paid');
+  assert.equal(sends,1);
+});
+test('an explicit wallet rejection releases the invoice for a fresh human review', async () => {
+  const {desk,network,contact,invoice} = await setup();
+  network.send = async () => { throw Object.assign(new Error('Declined'),{code:4001}); };
+  const {approvalId} = await desk.review(invoice,contact);
+  await assert.rejects(desk.approve(approvalId),/cancelled/);
+  assert.equal((await desk.review(invoice,contact)).decision,'PAY');
+});
+test('a chain switch before dispatch releases the reservation without sending', async () => {
+  const {desk,network,contact,invoice} = await setup();
+  const methods = [];
+  network.send = (tx,account) => dispatch(tx,account,{request:async ({method}) => {
+    methods.push(method);
+    return '0x1';
+  }});
+  const {approvalId} = await desk.review(invoice,contact);
+  await assert.rejects(desk.approve(approvalId), /cancelled/);
+  assert.deepEqual(methods,['eth_chainId']);
+  assert.equal((await desk.review(invoice,contact)).decision,'PAY');
+});

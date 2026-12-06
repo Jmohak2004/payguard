@@ -13,10 +13,12 @@ export async function walletAccount(chainId, requestAccess = true, provider = gl
 }
 
 export async function dispatch(transaction, account, provider = globalThis.ethereum) {
-  if (await walletAccount(transaction.chainId, false, provider) !== account) {
-    const err = new Error('The connected account changed. Review again.');
-    err.beforeSend = true;
-    throw err;
+  try {
+    if (await walletAccount(transaction.chainId, false, provider) !== account) {
+      throw new Error('The connected account changed. Review again.');
+    }
+  } catch (cause) {
+    throw Object.assign(new Error('Wallet verification failed before sending.', { cause }), { beforeSend: true });
   }
   const { to, value, data, chainId } = transaction;
   return provider.request({ method: 'eth_sendTransaction', params: [{
