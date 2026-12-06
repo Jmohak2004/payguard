@@ -336,6 +336,49 @@ test('approve and reject return 409 after the configured read attempts', async t
   assert.deepEqual([chain.calls.approve.length, chain.calls.cancel.length], [0, 0]);
 });
 
+test('list never prunes metadata on a stale missing read', async t => {
+  const chain = fakeChain();
+  const { service, pending } = await setup(t, chain);
+  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-stale-prune', amount: '6' }));
+  const realList = chain.listPendingRequests.bind(chain);
+  chain.listPendingRequests = async () => [];
+  const empty = await service.list();
+  assert.deepEqual(empty, []);
+  chain.listPendingRequests = realList;
+  const entries = await service.list();
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].txId, id);
+  assert.equal(entries[0].invoiceKey, 'inv-stale-prune');
+  const stored = await pending.list();
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].txId, id);
+});
+
+test('a decided id stays out of list() even when a stale RPC still reports it pending', async t => {
+  const chain = fakeChain();
+  const { service, pending } = await setup(t, chain);
+  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-decided', amount: '6' }));
+  const created = { txId: id, to: TO, amount: '6000000', releaseTime: '9999999999', requester: REQUESTER };
+  await service.approve({ id });
+  chain.listPendingRequests = async () => [created];
+  assert.deepEqual(await service.list(), []);
+  assert.deepEqual(await pending.list(), []);
+  await assert.rejects(service.approve({ id }), /already resolved/);
+  await assert.rejects(service.reject({ id }), /already resolved/);
+});
+
+test('a rejected id stays out of list() even when a stale RPC still reports it pending', async t => {
+  const chain = fakeChain();
+  const { service, pending } = await setup(t, chain);
+  const { id } = await service.submit(submitBody({ invoiceKey: 'inv-decided-no', amount: '6' }));
+  const created = { txId: id, to: TO, amount: '6000000', releaseTime: '9999999999', requester: REQUESTER };
+  await service.reject({ id });
+  chain.listPendingRequests = async () => [created];
+  assert.deepEqual(await service.list(), []);
+  assert.deepEqual(await pending.list(), []);
+  await assert.rejects(service.approve({ id }), /already resolved/);
+});
+
 test('a disabled vault refuses service calls and reports itself off', async t => {
   // This sandbox denies listening sockets, so the relay HTTP layer
   // (/api/status vault:false, vault routes 503) is not exercised here.

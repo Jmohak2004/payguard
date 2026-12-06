@@ -86,6 +86,11 @@ export function createVaultService({ env = process.env, client, pending, readRet
   // the same on-chain id is refused before any chain call, so one request is
   // decided at most once.
   const deciding = new Set();
+  // Ids this service instance decided (approved/cancelled) with their
+  // outcome. A stale load-balanced RPC read can still list a decided id as
+  // pending, so list() filters these out. Entries persist for the life of
+  // the service (including across the deciding-lock release).
+  const decided = new Map();
   let liveClient;
 
   function chain() {
@@ -111,18 +116,19 @@ export function createVaultService({ env = process.env, client, pending, readRet
     }
   }
 
-  /** Chain pending ids joined with display metadata (stale metadata is pruned). */
+  /**
+   * Chain pending ids joined with display metadata. Never prunes metadata
+   * on a missing read: a single (possibly stale, load-balanced RPC) pending
+   * read must not delete local display details. Metadata is only dropped by
+   * approve()/reject() after this service itself decided the id. Ids this
+   * service decided are filtered out so a stale RPC read cannot resurrect
+   * them as pending.
+   */
   async function pendingWithMetadata(agent) {
     const [onchain, metadata] = await Promise.all([agent.listPendingRequests(), store.list()]);
-    const live = new Set(onchain.map(entry => entry.txId));
     const byTxId = new Map(metadata.map(entry => [entry.txId, entry]));
-    for (const entry of metadata) {
-      if (!live.has(entry.txId)) {
-        await store.remove(entry.txId).catch(() => {});
-      }
-    }
     const tokenDecimals = tokenDecimalsOf(env);
-    return onchain.map(entry => {
+    return onchain.filter(entry => !decided.has(entry.txId)).map(entry => {
       const meta = byTxId.get(entry.txId);
       return {
         id: entry.txId,
@@ -209,6 +215,7 @@ export function createVaultService({ env = process.env, client, pending, readRet
       requireEnabled();
       requireFields(body, ['id']);
       checkTxId(body.id);
+      if (decided.has(body.id)) throw new ServiceError(409, 'This vault request is already resolved.');
       if (deciding.has(body.id)) throw new ServiceError(409, 'This vault request is already being decided.');
       deciding.add(body.id);
       try {
@@ -219,6 +226,7 @@ export function createVaultService({ env = process.env, client, pending, readRet
         }
         try {
           const result = await agent.approveRequest(body.id);
+          decided.set(body.id, 'approved');
           await store.remove(body.id).catch(() => {});
           return {
             status: 'approved',
@@ -241,6 +249,7 @@ export function createVaultService({ env = process.env, client, pending, readRet
       requireEnabled();
       requireFields(body, ['id']);
       checkTxId(body.id);
+      if (decided.has(body.id)) throw new ServiceError(409, 'This vault request is already resolved.');
       if (deciding.has(body.id)) throw new ServiceError(409, 'This vault request is already being decided.');
       deciding.add(body.id);
       try {
@@ -251,6 +260,7 @@ export function createVaultService({ env = process.env, client, pending, readRet
         }
         try {
           const result = await agent.cancelRequest(body.id);
+          decided.set(body.id, 'cancelled');
           await store.remove(body.id).catch(() => {});
           return {
             status: 'cancelled',
