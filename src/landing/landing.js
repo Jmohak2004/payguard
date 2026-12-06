@@ -172,7 +172,7 @@ const scenes = [
     dur: 7000,
     rows: [
       { t: 300, html: 'lookup payguard.eth…', cls: 'hl' },
-      { t: 1600, html: 'agent-endpoint[web] → payguard-demo-steel.vercel.app' },
+      { t: 1600, html: 'agent-endpoint[web] → payguard-pied.vercel.app' },
       { t: 3200, html: 'agent-context → payment firewall for AI agents' },
       { t: 4600, html: 'records live on ENSv2 (Sepolia) ✓', cls: 'good' },
     ],
