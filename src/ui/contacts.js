@@ -1,0 +1,29 @@
+import {byId, chainName, element, fields} from './elements.js';
+
+export function renderContacts(contacts) {
+  const picker = byId('seller-choice');
+  const prior = picker.value;
+  picker.replaceChildren(new Option('Choose a seller', ''));
+  const directory = byId('directory');
+  directory.replaceChildren();
+  for (const [i, contact] of contacts.entries()) {
+    const key = [contact.name, contact.chainId, contact.token].join('/');
+    const option = new Option(contact.name + ' · ' + chainName(contact.chainId) + ' · ' + contact.symbol, key);
+    option.dataset.index = String(i);
+    picker.add(option);
+    const row = element('article', undefined, 'seller-row');
+    row.append(element('h3', contact.name), element('p', chainName(contact.chainId)), fields([
+      ['Payee', contact.address],
+      ['Asset', contact.symbol], ['Limit', contact.limit + ' ' + contact.symbol],
+    ]));
+    directory.append(row);
+  }
+  if (Array.from(picker.options).some(option => option.value === prior)) picker.value = prior;
+  if (!picker.value && contacts.length === 1) picker.selectedIndex = 1;
+  if (contacts.length === 0) directory.append(element('p', 'Saved seller records will appear here.', 'empty'));
+}
+
+export function chosenContact(contacts) {
+  const option = byId('seller-choice').selectedOptions[0];
+  return option?.dataset.index === undefined ? undefined : contacts[Number(option.dataset.index)];
+}
