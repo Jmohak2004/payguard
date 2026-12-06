@@ -1,0 +1,59 @@
+{
+  "chainId": 11155111,
+  "owner": "0x8e678dB1D4830ab35e931FfA3a00B3267B3A72D8",
+  "transactions": {
+    "approveRegistrar": {
+      "txHash": "0x353f67e16310e236d8c9626e38b0a70c299512a7f5e4cbf6481158a6c303c4e8",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x353f67e16310e236d8c9626e38b0a70c299512a7f5e4cbf6481158a6c303c4e8"
+    },
+    "deployResolver": {
+      "txHash": "0xe90ff81228997785405f3cbc1e23fe58088fa60ec5d738f20cf59cff01d7189a",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0xe90ff81228997785405f3cbc1e23fe58088fa60ec5d738f20cf59cff01d7189a"
+    },
+    "commit:payguard": {
+      "txHash": "0xbe3a03bfc2861cb5c8930ef621925cc783bb11200d794eaadcebc5fb483e0eec",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0xbe3a03bfc2861cb5c8930ef621925cc783bb11200d794eaadcebc5fb483e0eec"
+    },
+    "commit:north-studio": {
+      "txHash": "0x600ae780e46051b0b852241e69a50880e29eb3769a83aa543fe2bb3c73a73afc",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x600ae780e46051b0b852241e69a50880e29eb3769a83aa543fe2bb3c73a73afc"
+    },
+    "register:payguard": {
+      "txHash": "0x062a0108b1e468e3ca5a3401e4ea5f3bb64a2e5b8a7fff09608b89cb40223c96",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x062a0108b1e468e3ca5a3401e4ea5f3bb64a2e5b8a7fff09608b89cb40223c96"
+    },
+    "register:north-studio": {
+      "txHash": "0x30959db48bff2ed5761737ebb5b7f7929834f264f517a2d9efda0964eb4491de",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x30959db48bff2ed5761737ebb5b7f7929834f264f517a2d9efda0964eb4491de"
+    },
+    "publishRecords": {
+      "txHash": "0x3cca9ad793f064e6c13f9dbd495e7b8b7d8fff10bf0ce9673df4e02bab903634",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x3cca9ad793f064e6c13f9dbd495e7b8b7d8fff10bf0ce9673df4e02bab903634"
+    },
+    "mintMockUsdc": {
+      "txHash": "0x3fa46b8503361e6eefb9b59f85fde934e5071c7d852d20da47654aed8b1b883e",
+      "explorerUrl": "https://sepolia.etherscan.io/tx/0x3fa46b8503361e6eefb9b59f85fde934e5071c7d852d20da47654aed8b1b883e"
+    }
+  },
+  "resolver": "0xDEE21EE3025C27A673E6E75878b56BF13B6E1546",
+  "agent": {
+    "name": "payguard.eth",
+    "endpoint": "https://github.com/Jmohak2004/payguard"
+  },
+  "seller": {
+    "name": "north-studio.eth",
+    "payee": "0xcF17d7bcFE7Cef047D75F97F7F71e26D6CA63650",
+    "preferenceAssets": [
+      "native",
+      "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
+    ]
+  },
+  "updatedAt": "2026-12-06T14:03:01.480Z",
+  "ensPayment": {
+    "name": "north-studio.eth",
+    "resolvedTo": "0xcF17d7bcFE7Cef047D75F97F7F71e26D6CA63650",
+    "amount": "1",
+    "txHash": "0x65a09850f991ef9002f300546095eb1eb919092e7103401a3ab2c8031406adde",
+    "explorerUrl": "https://sepolia.etherscan.io/tx/0x65a09850f991ef9002f300546095eb1eb919092e7103401a3ab2c8031406adde"
+  }
+}
