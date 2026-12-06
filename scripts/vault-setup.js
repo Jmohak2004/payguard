@@ -119,11 +119,11 @@ async function main() {
     fail(`missing required env: ${missing.join(', ')}. Copy .env.example to .env and fill them in.`);
   }
   const raw = { ...process.env };
-  let broadcasterDefaulted = false;
-  if (!raw.BROADCASTER_PRIVATE_KEY) {
-    raw.BROADCASTER_PRIVATE_KEY = raw.OWNER_PRIVATE_KEY;
-    broadcasterDefaulted = true;
-  }
+  // BROADCASTER_PRIVATE_KEY is optional: readVaultConfig falls back to the
+  // owner key (normalized with or without 0x). Warn here to preserve the
+  // existing setup behaviour.
+  const broadcasterDefaulted =
+    typeof raw.BROADCASTER_PRIVATE_KEY !== 'string' || raw.BROADCASTER_PRIVATE_KEY.trim() === '';
   let config;
   try {
     config = readVaultConfig(raw);

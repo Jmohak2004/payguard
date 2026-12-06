@@ -87,6 +87,9 @@ export function createVaultService({ env = process.env, client, pending } = {}) 
         vaultAddress: env.VAULT_ADDRESS || undefined,
         token: env.VAULT_TOKEN || DEFAULT_VAULT_TOKEN,
         autoLimit: env.VAULT_AUTO_LIMIT || AUTO_LIMIT_DEFAULT,
+        broadcasterIsOwner: !(
+          typeof env.BROADCASTER_PRIVATE_KEY === 'string' && env.BROADCASTER_PRIVATE_KEY.trim() !== ''
+        ),
       };
     },
 
