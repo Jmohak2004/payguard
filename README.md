@@ -35,6 +35,10 @@ Paste JSON, enter one labeled field per line, or import a UTF-8 TXT or JSON file
 
 The UI and decision engine run in the browser. IndexedDB serializes competing tabs for the same origin. The optional loopback Node service handles model extraction, authenticated Uniswap requests and HCS operator signing. Invoice payment keys stay with the user's wallet. The system assumes a trusted browser and local operator. [Transaction authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html)
 
+## Bloxchain payment vault
+
+PAY at or under the auto-limit auto-executes from a governed Bloxchain BasicAccount on Sepolia: the agent signs a USDC transfer meta-tx and the relay broadcasts it. ASK (or PAY above the limit) becomes a stored request a human broadcasts from Activity. BLOCK never touches the chain. Off-policy targets are rejected on-chain. [Vault setup, roles and demo](docs/bloxchain-vault.md)
+
 ## Integration entry points
 
 - ENSv2 resolution and unsigned record provisioning are in [ens.js](src/providers/ens.js) and [records.js](src/providers/records.js). [ENS and provider guide](docs/providers.md)
@@ -50,6 +54,7 @@ npx --no-install playwright install chromium
 npm run test:browser
 npm run test:live
 npm audit --audit-level=high
+npm run vault:demo -- status
 ```
 
 The offline/provider-contract tests cover validation, approvals, receipts and the local relay. Playwright checks the built app, cross-tab double approvals, mobile layout and automated accessibility rules on all three primary views. The read-only live probes discover a Hedera liquidity pool and resolve the official ENS readiness name on Sepolia. Set registered project names to run the two additional probes in the provider guide. The GitHub verification workflow requires no provider credentials. [Accessibility criteria used by browser checks](https://www.w3.org/TR/WCAG22/)
@@ -59,5 +64,9 @@ The offline/provider-contract tests cover validation, approvals, receipts and th
 The included video shows a simulated payment. The live probes establish RPC reachability, a router quote and ENS resolution. A signed swap, a seller payment, an HCS sequence, project-owned ENS records and an authenticated model or Uniswap request each require separate provider or wallet evidence.
 
 Seller verification depends on independently confirming the name before saving it and on the seller publishing records. An already-compromised name can pass these checks. Testnet quotes do not represent real market prices. Duplicate protection is local to one browser profile, origin and environment. Clearing site data, using another device or sending directly from a wallet bypasses that local history. Each browser origin retains its own audit chain. Anyone who controls the local store can rewrite an unanchored history. Automated checks cover selected accessibility and security properties. No independent certification has been obtained.
+
+## AI tools used
+
+Built with Muse Code CLI with the muse-spark-1.3 model (implementation of the Bloxchain vault integration, scripts, tests, docs drafting) and Grok Bot (research, spec, review and planning). Humans reviewed every commit.
 
 [Original project design](docs/superpowers/specs/2026-12-03-payguard-design.md) · [MIT license](LICENSE)
