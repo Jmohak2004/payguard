@@ -59,11 +59,16 @@ export function createVaultClient({ config, publicClient, agentWallet, broadcast
   return {
     /**
      * Agent signs an ERC20 transfer(to, amount) meta-tx from the vault. Signs only; never broadcasts.
-     * @param {{to: `0x${string}`, amount: bigint|string}} transfer
+     * The optional token override exists only for the off-policy demo proof
+     * (scripts/vault-demo.js signs a NON-whitelisted token to show the chain rejects it).
+     * Production callers omit it and always sign the allowlisted config.token.
+     * @param {{to: `0x${string}`, amount: bigint|string, token?: `0x${string}`}} transfer
      * @returns {Promise<any>} the signed meta-tx (serialize with serializeSigned for storage).
      */
-    async signTransfer({ to, amount }) {
+    async signTransfer({ to, amount, token }) {
       if (!ADDRESS_RE.test(to)) throw new Error('Transfer recipient must be a 0x address.');
+      const tokenAddress = token === undefined ? config.token : token;
+      if (!ADDRESS_RE.test(tokenAddress)) throw new Error('Transfer token must be a 0x address.');
       const value = normalizeAmount(amount);
       if (sdk.EngineBlox.ERC20_TRANSFER_SELECTOR !== ERC20_TRANSFER_SELECTOR) {
         throw new Error('SDK ERC20 transfer selector mismatch. Refusing to sign.');
@@ -74,7 +79,7 @@ export function createVaultClient({ config, publicClient, agentWallet, broadcast
       const guard = new sdk.GuardController(pub, agent, vault, chain);
       const params = await guard.createMetaTxParams(vault, REA, SIGN, META_TX_DEADLINE_SEC, 0n, signerAddress);
       const unsigned = await guard.generateUnsignedMetaTransactionForNew(
-        signerAddress, config.token, 0n, TRANSFER_GAS_LIMIT,
+        signerAddress, tokenAddress, 0n, TRANSFER_GAS_LIMIT,
         keccak256(toHex('ERC20_TRANSFER')), ERC20_TRANSFER_SELECTOR, `0x${data.slice(10)}`, params,
       );
       return new sdk.MetaTransactionSigner(pub, agent, vault, chain).signMetaTransactionWithWallet(unsigned);
