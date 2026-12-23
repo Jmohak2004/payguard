@@ -86,6 +86,7 @@ export function createVaultService({ env = process.env, client, pending, readRet
   // the same on-chain id is refused before any chain call, so one request is
   // decided at most once.
   const deciding = new Set();
+  const submitting = new Set();
   // Ids this service instance decided (approved/cancelled) with their
   // outcome. A stale load-balanced RPC read can still list a decided id as
   // pending, so list() filters these out. Entries persist for the life of
@@ -165,45 +166,51 @@ export function createVaultService({ env = process.env, client, pending, readRet
       const tokenDecimals = tokenDecimalsOf(env);
       const route = checkSubmit(env, body, tokenDecimals);
       if (route.action === 'none') return { status: 'blocked', reason: route.reason };
-      const base = baseUnits(body.amount, tokenDecimals);
-      const agent = chain();
-      if (route.action === 'execute') {
+      if (submitting.has(body.invoiceKey)) {
+        throw new ServiceError(409, 'This invoice is already being submitted.');
+      }
+      submitting.add(body.invoiceKey);
+      try {
+        const base = baseUnits(body.amount, tokenDecimals);
+        const agent = chain();
+        const open = await pendingWithMetadata(agent);
+        if (open.some(entry => entry.invoiceKey === body.invoiceKey)) {
+          throw new ServiceError(409, 'This invoice already has a pending on-chain vault request.');
+        }
+        if (route.action === 'execute') {
+          try {
+            const signed = await agent.signTransfer({ to: body.to, amount: base });
+            const result = await agent.broadcast(signed);
+            return { status: 'executed', txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) };
+          } catch (error) {
+            if (error instanceof ServiceError) throw error;
+            return explainVaultError(error);
+          }
+        }
         try {
-          const signed = await agent.signTransfer({ to: body.to, amount: base });
-          const result = await agent.broadcast(signed);
-          return { status: 'executed', txHash: String(result.txHash), explorerUrl: String(result.explorerUrl) };
+          const created = await agent.requestTransfer({ to: body.to, amount: base });
+          await store.create({
+            txId: created.txId,
+            invoiceKey: body.invoiceKey,
+            seller: body.seller,
+            to: body.to,
+            amount: body.amount,
+            reasons: body.reasons,
+          });
+          return {
+            status: 'pending_approval',
+            id: created.txId,
+            txId: created.txId,
+            txHash: String(created.txHash),
+            explorerUrl: String(created.explorerUrl),
+            reason: route.reason,
+          };
         } catch (error) {
           if (error instanceof ServiceError) throw error;
           return explainVaultError(error);
         }
-      }
-      // ASK / over-limit PAY: the chain holds the request. Refuse a second
-      // still-pending on-chain request for the same invoice key.
-      const open = await pendingWithMetadata(agent);
-      if (open.some(entry => entry.invoiceKey === body.invoiceKey)) {
-        throw new ServiceError(409, 'This invoice already has a pending on-chain vault request.');
-      }
-      try {
-        const created = await agent.requestTransfer({ to: body.to, amount: base });
-        await store.create({
-          txId: created.txId,
-          invoiceKey: body.invoiceKey,
-          seller: body.seller,
-          to: body.to,
-          amount: body.amount,
-          reasons: body.reasons,
-        });
-        return {
-          status: 'pending_approval',
-          id: created.txId,
-          txId: created.txId,
-          txHash: String(created.txHash),
-          explorerUrl: String(created.explorerUrl),
-          reason: route.reason,
-        };
-      } catch (error) {
-        if (error instanceof ServiceError) throw error;
-        return explainVaultError(error);
+      } finally {
+        submitting.delete(body.invoiceKey);
       }
     },
 

@@ -391,3 +391,14 @@ test('a disabled vault refuses service calls and reports itself off', async t =>
   await assert.rejects(off.reject({ id: '7' }), /not configured/);
   await assert.rejects(off.list(), /not configured/);
 });
+
+test('concurrent submissions for the same invoice make one chain request', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  const body = submitBody({invoiceKey: 'inv-concurrent', amount: '6'});
+  const results = await Promise.allSettled([service.submit(body), service.submit(body)]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  assert.equal(chain.calls.request.length, 1);
+  await assert.rejects(service.submit({...body, amount: '1'}), /already has a pending/);
+  assert.equal(chain.calls.broadcast.length, 0);
+});
