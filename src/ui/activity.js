@@ -78,6 +78,19 @@ export function renderVaultRequests(host, requests, decide) {
   return live;
 }
 
+export function exportActivity(snapshot, mode) {
+  const payload = {version: 1, environment: mode, exportedAt: new Date().toISOString(),
+    payments: snapshot.payments, events: snapshot.events};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'}));
+  const link = element('a');
+  link.href = url;
+  link.download = 'payguard-' + mode + '-activity.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function printable(detail) {
   return typeof detail === 'string' ? detail : JSON.stringify(detail);
 }
@@ -85,12 +98,16 @@ function printable(detail) {
 export function renderActivity(snapshot, mode, reconcile, anchor) {
   const list = byId('history');
   list.replaceChildren();
-  if (!snapshot.payments.length && !snapshot.events.length) {
-    list.append(element('p', 'No activity yet. Save a seller and review an invoice to start your audit trail.', 'empty'));
+  const query = byId('activity-search').value.trim().toLowerCase();
+  const matches = record => !query || JSON.stringify(record).toLowerCase().includes(query);
+  const payments = snapshot.payments.filter(matches);
+  const events = snapshot.events.filter(matches);
+  if (!payments.length && !events.length) {
+    list.append(element('p', query ? 'No activity matches your search.' : 'No activity yet. Save a seller and review an invoice to start your audit trail.', 'empty'));
     return;
   }
-  if (snapshot.payments.length) list.append(element('h3', 'Payments', 'history-heading'));
-  for (const payment of [...snapshot.payments].sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt))) {
+  if (payments.length) list.append(element('h3', 'Payments', 'history-heading'));
+  for (const payment of payments.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt))) {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', payment.seller + ' · ' + payment.number), fields([
       ['Amount', payment.amount + ' ' + payment.symbol], ['Network', chainName(payment.chainId)],
@@ -121,8 +138,8 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
     }
     list.append(row);
   }
-  if (snapshot.events.length) list.append(element('h3', 'Audit events', 'history-heading'));
-  for (const event of [...snapshot.events].sort((a,b) => new Date(b.at) - new Date(a.at))) {
+  if (events.length) list.append(element('h3', 'Audit events', 'history-heading'));
+  for (const event of events.sort((a,b) => new Date(b.at) - new Date(a.at))) {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', event.type), element('time', dateText(event.at), 'meta'), element('p', printable(event.detail)));
     const evidence = element('details');

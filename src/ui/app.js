@@ -3,7 +3,7 @@ import {createDesk} from '../desk.js';
 import {relayPost, relayStatus} from '../../server/client.js';
 import {byId, fields, note, showView} from './elements.js';
 import {chosenContact, renderContacts} from './contacts.js';
-import {announceVaultResult, clearVault, renderActivity, renderVaultRequests, vaultHost} from './activity.js';
+import {announceVaultResult, clearVault, exportActivity, renderActivity, renderVaultRequests, vaultHost} from './activity.js';
 import {renderReceipt, renderReview} from './review.js';
 
 let desk;
@@ -17,6 +17,11 @@ async function refresh() {
   if (desk !== currentDesk) return;
   snapshot = latest;
   renderContacts(snapshot.contacts);
+  refreshActivity();
+  await refreshVault();
+}
+
+function refreshActivity() {
   renderActivity(snapshot, mode, (id, hash) => perform(async () => {
     const payment = await desk.reconcile(id, hash);
     await refresh();
@@ -26,7 +31,6 @@ async function refresh() {
     await refresh();
     note('Audit digest anchored to Hedera Consensus Service.');
   }));
-  await refreshVault();
 }
 
 async function vaultAvailable() {
@@ -84,6 +88,15 @@ async function perform(action) {
   }
 }
 
+byId('activity-search').addEventListener('input', () => {
+  if (snapshot && !busy) refreshActivity();
+});
+
+byId('export-activity').addEventListener('click', () => perform(async () => {
+  exportActivity(await desk.snapshot(), mode);
+  note('Activity exported.');
+}));
+
 function clearReview() {
   byId('review-result').replaceChildren();
 }
@@ -99,6 +112,7 @@ async function selectMode(next) {
   byId('review-form').reset();
   byId('contact-form').reset();
   byId('agent-form').reset();
+  byId('activity-search').value = '';
   byId('agent-info').replaceChildren();
   byId('example').hidden = !isPractice;
   byId('agent-card').hidden = isPractice;

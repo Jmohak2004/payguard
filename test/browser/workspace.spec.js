@@ -138,3 +138,33 @@ test('saved seller can be loaded for reconfirmation', async ({page}) => {
   await expect(page.getByLabel('Per-invoice limit')).toHaveValue('1');
   await expect(page.getByRole('checkbox', {name: /confirmed this seller/})).not.toBeChecked();
 });
+
+test('activity export includes the environment and recorded invoice', async ({page}) => {
+  const invoice = await savePracticeSeller(page);
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await page.getByRole('button', {name: 'Approve practice payment'}).click();
+  await page.getByRole('link', {name: 'Activity', exact: true}).click();
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Export activity JSON'}).click();
+  const download = await downloaded;
+  expect(download.suggestedFilename()).toBe('payguard-practice-activity.json');
+  const {readFile} = await import('node:fs/promises');
+  const report = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(report.environment).toBe('practice');
+  expect(report.payments[0].number).toBe(invoice.number);
+  expect(report.events.length).toBeGreaterThan(0);
+});
+
+test('activity can be searched without losing the full history', async ({page}) => {
+  const invoice = await savePracticeSeller(page);
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await page.getByRole('button', {name: 'Approve practice payment'}).click();
+  await page.getByRole('link', {name: 'Activity', exact: true}).click();
+  const search = page.getByRole('searchbox', {name: 'Search activity'});
+  await search.fill('no-such-invoice');
+  await expect(page.locator('#history')).toContainText('No activity matches');
+  await search.fill(invoice.number);
+  await expect(page.locator('#history')).toContainText(invoice.number);
+  await search.clear();
+  await expect(page.locator('#history')).toContainText('Seller confirmed');
+});
