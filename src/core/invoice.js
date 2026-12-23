@@ -17,7 +17,7 @@ export function validateInvoice(raw) {
 }
 
 export function extractInvoice(text) {
-  if (typeof text !== 'string' || text.length > 16384 || !text.trim()) throw new Error('Enter an invoice up to 16 KiB long.');
+  if (typeof text !== 'string' || new TextEncoder().encode(text).length > 16384 || !text.trim()) throw new Error('Enter an invoice up to 16 KiB long.');
   const source = text.trim();
   if (source.startsWith('{')) {
     try { return validateInvoice(JSON.parse(source)); }

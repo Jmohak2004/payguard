@@ -6,7 +6,8 @@ export const CHAINS = Object.freeze({
 });
 
 export function supportedChain(value) {
-  const id = Number(value);
+  const id = typeof value === 'number' ? value :
+    typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
   if (!Object.hasOwn(CHAINS, id)) throw new Error('Choose Hedera testnet or Ethereum Sepolia.');
   return id;
 }

@@ -25,3 +25,16 @@ test('base unit conversion is exact and bounded before signing', () => {
   assert.throws(() => units('0.000000001',8));
   assert.throws(() => units((2n**256n).toString(),0));
 });
+
+test('invoice size is measured in UTF-8 bytes', () => {
+  const text = JSON.stringify({...fields, notes: 'é'.repeat(9000)});
+  assert.ok(text.length < 16384);
+  assert.throws(() => extractInvoice(text), /16 KiB/);
+});
+
+test('chain IDs must be numeric IDs or decimal strings', () => {
+  assert.equal(supportedChain('296'), 296);
+  for (const value of [[296], '0x128', '2.96e2', null, true]) {
+    assert.throws(() => supportedChain(value));
+  }
+});
