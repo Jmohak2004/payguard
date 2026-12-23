@@ -36,6 +36,7 @@ test('extractor rejects excessive text, injected fields and missing configuratio
   await assert.rejects(extractInvoice({ text: 'invoice', approve: true }, {}), { status: 400 });
   await assert.rejects(extractInvoice({ text: 'invoice' }, {}), { status: 503 });
   for (const change of [{ approve: true }, { due: null }, { chainId: 1 }, { token: 'HBAR' },
+    { due: '2027-02-29' }, { seller: 'invalid' }, { number: 'bad number' }, { chainId: '296' },
     { amount: '1e2' }, { amount: '0.000' }, { address: 'artist.eth' }]) {
     assert.throws(() => validateExtraction({ ...fields, ...change }), { status: 422 });
   }

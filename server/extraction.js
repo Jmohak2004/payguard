@@ -1,9 +1,7 @@
 import { ServiceError, postJson, requireFields } from './errors.js';
+import { validateInvoice } from '../src/core/invoice.js';
 
 const invoiceFields = ['seller', 'number', 'address', 'amount', 'token', 'chainId', 'due'];
-const address = /^0x[0-9a-fA-F]{40}$/;
-const maxLength = { seller: 255, number: 96, address: 42, amount: 96, token: 42, due: 10 };
-
 export const invoiceSchema = {
   type: 'object', additionalProperties: false, required: invoiceFields,
   properties: Object.fromEntries(invoiceFields.map(field => [field, field === 'chainId'
@@ -14,16 +12,11 @@ export const invoiceSchema = {
 export function validateExtraction(candidate) {
   try { requireFields(candidate, invoiceFields); }
   catch { throw new ServiceError(422, 'The invoice could not be extracted. Enter the fields manually.'); }
-  const invalid = Object.entries(maxLength).some(([key, limit]) =>
-    typeof candidate[key] !== 'string' || !candidate[key].trim() ||
-    candidate[key].length > limit || /[\u0000-\u001f\u007f]/.test(candidate[key]));
-  if (invalid || !address.test(candidate.address) ||
-      (candidate.token !== 'native' && !address.test(candidate.token)) ||
-      ![296, 11155111].includes(candidate.chainId) || !/^\d{4}-\d{2}-\d{2}$/.test(candidate.due) ||
-      !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(candidate.amount) || !/[1-9]/.test(candidate.amount)) {
+  if (typeof candidate.chainId !== 'number') {
     throw new ServiceError(422, 'Missing or ambiguous invoice fields. Enter the fields manually.');
   }
-  return candidate;
+  try { return validateInvoice(candidate); }
+  catch { throw new ServiceError(422, 'Missing or ambiguous invoice fields. Enter the fields manually.'); }
 }
 
 export async function extractInvoice(body, env, fetcher) {
