@@ -19,7 +19,8 @@ export async function checkReceipt(payment, client, hash = payment.hash) {
   const expected = payment.transaction;
   if (!tx.to || !isAddressEqual(tx.from, payment.account) || !isAddressEqual(tx.to, expected.to) ||
       tx.value !== BigInt(expected.value) || tx.input.toLowerCase() !== expected.data.toLowerCase() ||
-      receipt.transactionHash.toLowerCase() !== hash.toLowerCase() || tx.blockHash !== receipt.blockHash) {
+      tx.hash?.toLowerCase() !== hash.toLowerCase() || receipt.transactionHash.toLowerCase() !== hash.toLowerCase() ||
+      !tx.blockHash || tx.blockHash !== receipt.blockHash) {
     throw new Error('Wallet transaction does not match this approval.');
   }
   if (receipt.blockNumber < BigInt(payment.firstBlock)) throw new Error('Receipt predates this approval.');

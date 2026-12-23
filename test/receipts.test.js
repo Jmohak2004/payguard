@@ -9,7 +9,7 @@ const payment = { account,address,token,hash,chainId:11155111,firstBlock:'10',ba
   transaction:{ to:token,data:'0x1234',value:'0' } };
 function receipt(logs=[], options={}) {
   return { getChainId:async()=>11155111,getBlockNumber:async()=>12n,
-    getTransaction:async()=>({from:account,to:token,input:'0x1234',value:0n,blockHash}),
+    getTransaction:async()=>({hash,from:account,to:token,input:'0x1234',value:0n,blockHash}),
     getTransactionReceipt:async()=>({transactionHash:hash,status:'success',blockNumber:11n,blockHash,logs,...options}) };
 }
 function transfer(from,to,value) {
@@ -27,4 +27,11 @@ test('funding requires a receipt for the expected token shortfall delivered to t
   const attempt = {...payment,action:'fund',fundingUnits:'18'};
   assert.equal(await checkReceipt(attempt,receipt([transfer(address,account,18n)])),'funded');
   await assert.rejects(checkReceipt(attempt,receipt([transfer(account,address,18n)])),/delivery/);
+});
+
+test('receipt reconciliation rejects mismatched transaction identity', async () => {
+  const client = receipt([transfer(account,address,25n)]);
+  const tx = await client.getTransaction();
+  client.getTransaction = async () => ({...tx, hash: '0x' + 'ff'.repeat(32)});
+  await assert.rejects(checkReceipt(payment, client), /does not match/);
 });
