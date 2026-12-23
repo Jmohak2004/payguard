@@ -113,3 +113,19 @@ test('oversize invoice file is rejected before extraction', async ({page}) => {
   await expect(page.getByLabel('Invoice text')).toHaveValue('');
   await expect(page.getByRole('button', {name: 'Approve practice payment'})).toHaveCount(0);
 });
+
+test('practice mode does not access or display the live vault', async ({page}) => {
+  let requests = 0;
+  await page.route('**/api/**', route => {
+    requests++;
+    return route.fulfill({json: {vault: true, csrfToken: 'a'.repeat(64)}});
+  });
+  await page.reload();
+  await savePracticeSeller(page);
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Pay from Bloxchain vault'})).toHaveCount(0);
+  await page.getByRole('link', {name: 'Activity', exact: true}).click();
+  await expect(page.getByRole('heading', {name: 'Vault approvals'})).toHaveCount(0);
+  expect(requests).toBe(0);
+});

@@ -30,6 +30,7 @@ async function refresh() {
 }
 
 async function vaultAvailable() {
+  if (mode !== 'testnet') return false;
   try {
     return (await relayStatus()).vault === true;
   } catch {
@@ -37,9 +38,15 @@ async function vaultAvailable() {
   }
 }
 
-async function vaultActions() {
-  if (!await vaultAvailable()) return undefined;
-  return { submit: payload => relayPost('/api/vault/submit', payload) };
+async function vaultActions(invoice) {
+  if (invoice.chainId !== 11155111 || invoice.token === 'native' || !await vaultAvailable()) return undefined;
+  try {
+    const status = await relayPost('/api/vault/status', {});
+    if (!status.enabled || status.token?.toLowerCase() !== invoice.token.toLowerCase()) return undefined;
+    return { submit: payload => relayPost('/api/vault/submit', payload) };
+  } catch {
+    return undefined;
+  }
 }
 
 async function refreshVault(announce) {
@@ -165,7 +172,7 @@ byId('review-form').addEventListener('submit', event => {
     const contact = chosenContact(snapshot.contacts);
     const result = await desk.review(invoice, contact ?? null);
     await refresh();
-    renderReview(invoice, result, mode, approve, await vaultActions());
+    renderReview(invoice, result, mode, approve, await vaultActions(invoice));
   });
 });
 
