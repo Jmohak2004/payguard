@@ -1,10 +1,13 @@
 // Browser-only client. The local relay owns all provider keys.
 let statusPromise;
+try {
+  globalThis.localStorage?.removeItem('payguard_demo_token');
+} catch { /* Storage can be unavailable. */ }
 
 function storedDemoToken() {
   try {
-    if (typeof localStorage === 'undefined') return undefined;
-    return localStorage.getItem('payguard_demo_token') || undefined;
+    if (typeof sessionStorage === 'undefined') return undefined;
+    return sessionStorage.getItem('payguard_demo_token') || undefined;
   } catch { return undefined; }
 }
 
@@ -17,8 +20,8 @@ function askDemoToken() {
 
 function rememberDemoToken(token) {
   try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem('payguard_demo_token', token);
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.setItem('payguard_demo_token', token);
   } catch { /* Private browsing keeps the key for this page only. */ }
 }
 
@@ -67,9 +70,10 @@ export async function relayPost(path, body) {
   }
   const entered = askDemoToken();
   if (!entered) throw new Error('Demo key required.');
-  rememberDemoToken(entered);
   try {
-    return await finish(await send(entered));
+    const result = await finish(await send(entered));
+    rememberDemoToken(entered);
+    return result;
   } catch (error) {
     if (error.code === 'demo_token_required') throw new Error('Demo key required.');
     throw error;

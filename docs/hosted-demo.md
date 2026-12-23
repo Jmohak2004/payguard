@@ -28,10 +28,10 @@ Set these in the Vercel project (never commit secrets):
 
 ## Demo key flow
 
-The UI sends the stored key from `localStorage` (`payguard_demo_token`).
+The UI sends the stored key from tab-scoped `sessionStorage` (`payguard_demo_token`).
 On a 401 with code `demo_token_required` it prompts once
-(`Enter the demo key to run vault actions`), stores the key, and retries
-once. Cancelling or a second refusal throws `Demo key required.`
+(`Enter the demo key to run vault actions`) and retries once. The key is stored
+after a successful response. Cancelling or a second refusal throws `Demo key required.`
 
 ## Safety
 
