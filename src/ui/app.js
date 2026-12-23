@@ -154,12 +154,19 @@ byId('upload').addEventListener('change', event => {
   if (!file) return;
   perform(async () => {
     clearReview();
-    if (!/\.(txt|json)$/i.test(file.name) || file.size > 16384) throw new Error('Choose a TXT or JSON file of 16 KiB or less.');
-    const decoder = new TextDecoder('utf-8', {fatal: true});
-    byId('invoice').value = decoder.decode(await file.arrayBuffer());
-    byId('file-hint').textContent = file.name;
-    byId('upload').value = '';
-    note('Invoice imported for review.');
+    try {
+      if (!/\.(txt|json)$/i.test(file.name) || file.size > 16384) throw new Error('Choose a TXT or JSON file of 16 KiB or less.');
+      const decoder = new TextDecoder('utf-8', {fatal: true});
+      try {
+        byId('invoice').value = decoder.decode(await file.arrayBuffer());
+      } catch {
+        throw new Error('The invoice must be a readable UTF-8 text file.');
+      }
+      byId('file-hint').textContent = file.name;
+      note('Invoice imported for review.');
+    } finally {
+      byId('upload').value = '';
+    }
   });
 });
 
