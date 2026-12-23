@@ -129,3 +129,12 @@ test('practice mode does not access or display the live vault', async ({page}) =
   await expect(page.getByRole('heading', {name: 'Vault approvals'})).toHaveCount(0);
   expect(requests).toBe(0);
 });
+
+test('saved seller can be loaded for reconfirmation', async ({page}) => {
+  await savePracticeSeller(page);
+  await page.getByRole('link', {name: 'Sellers', exact: true}).click();
+  await page.getByRole('button', {name: 'Reconfirm design-studio.eth'}).click();
+  await expect(page.getByLabel('Seller ENS name')).toHaveValue('design-studio.eth');
+  await expect(page.getByLabel('Per-invoice limit')).toHaveValue('1');
+  await expect(page.getByRole('checkbox', {name: /confirmed this seller/})).not.toBeChecked();
+});

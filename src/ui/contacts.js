@@ -1,4 +1,4 @@
-import {byId, chainName, element, fields} from './elements.js';
+import {button, byId, chainName, element, fields} from './elements.js';
 
 export function renderContacts(contacts) {
   const picker = byId('seller-choice');
@@ -16,6 +16,14 @@ export function renderContacts(contacts) {
       ['Payee', contact.address],
       ['Asset', contact.symbol], ['Limit', contact.limit + ' ' + contact.symbol],
     ]));
+    row.append(button('Reconfirm ' + contact.name, () => {
+      byId('ens').value = contact.name;
+      byId('chain').value = String(contact.chainId);
+      byId('token').value = contact.token;
+      byId('limit').value = contact.limit;
+      byId('confirmed').checked = false;
+      byId('ens').focus();
+    }));
     directory.append(row);
   }
   if (Array.from(picker.options).some(option => option.value === prior)) picker.value = prior;
