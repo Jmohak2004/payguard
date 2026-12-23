@@ -94,3 +94,13 @@ test('unsupported asset precision produces a recorded review decision', async ()
   assert.equal(result.approvalId, undefined);
   assert.equal((await desk.snapshot()).events.at(-1).type, 'ASK');
 });
+
+test('wallet connection detects a network switch during account authorization', async () => {
+  const { walletAccount } = await import('../src/core/wallet.js');
+  let reads = 0;
+  const provider = { request: async ({method}) => {
+    if (method === 'eth_chainId') return reads++ === 0 ? '0x128' : '0x1';
+    return [payee];
+  }};
+  await assert.rejects(walletAccount(296, true, provider), /network changed/);
+});

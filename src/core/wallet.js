@@ -1,5 +1,5 @@
-import { getAddress, numberToHex } from 'viem';
-import { supportedChain } from './inputs.js';
+import { numberToHex } from 'viem';
+import { address, supportedChain } from './inputs.js';
 
 export async function walletAccount(chainId, requestAccess = true, provider = globalThis.ethereum) {
   supportedChain(chainId);
@@ -9,7 +9,10 @@ export async function walletAccount(chainId, requestAccess = true, provider = gl
   }
   const accounts = await provider.request({ method: requestAccess ? 'eth_requestAccounts' : 'eth_accounts' });
   if (!accounts?.[0]) throw new Error('Connect a testnet wallet before continuing.');
-  return getAddress(accounts[0]);
+  if (Number(await provider.request({ method: 'eth_chainId' })) !== chainId) {
+    throw new Error('Wallet network changed while connecting. Review again.');
+  }
+  return address(accounts[0]);
 }
 
 export async function dispatch(transaction, account, provider = globalThis.ethereum) {
