@@ -117,7 +117,7 @@ export async function createDesk(mode, options = {}) {
         intents.set(approvalId, { invoice, contact, prepared, expiresAt });
         Object.assign(result, { plan: prepared.plan, action: prepared.action, approvalId, expiresAt });
       } catch (err) {
-        result = { decision: 'ASK', reasons: [String(err.shortMessage ?? err.message).slice(0, 400)], plan: 'Funding needs attention before approval.' };
+        result = { decision: 'ASK', vaultEligible: result.vaultEligible, reasons: [String(err.shortMessage ?? err.message).slice(0, 400)], plan: 'Funding needs attention before approval.' };
       }
     }
     await log(result.decision, invoice.seller + ' / ' + invoice.number + ' / ' + result.reasons.join(' ') + ' ' + result.plan);

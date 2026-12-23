@@ -104,3 +104,14 @@ test('wallet connection detects a network switch during account authorization', 
   }};
   await assert.rejects(walletAccount(296, true, provider), /network changed/);
 });
+
+test('vault eligibility requires a verified seller, route and supported amount', async () => {
+  const {desk,contact,invoice,network} = await setup();
+  assert.equal((await desk.review(invoice,null)).vaultEligible, false);
+  assert.equal((await desk.review({...invoice, amount: '3'},contact)).vaultEligible, true);
+  assert.equal((await desk.review({...invoice, amount: '0.000000001'},contact)).vaultEligible, false);
+  assert.equal((await desk.review({...invoice, address: '0x' + '34'.repeat(20)},contact)).vaultEligible, false);
+  const resolve = network.resolve;
+  network.resolve = async args => ({...await resolve(args), rawPreference: 'changed'});
+  assert.equal((await desk.review(invoice,contact)).vaultEligible, false);
+});

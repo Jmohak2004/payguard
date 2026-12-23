@@ -179,7 +179,7 @@ byId('review-form').addEventListener('submit', event => {
     const contact = chosenContact(snapshot.contacts);
     const result = await desk.review(invoice, contact ?? null);
     await refresh();
-    renderReview(invoice, result, mode, approve, await vaultActions(invoice));
+    renderReview(invoice, result, mode, approve, result.vaultEligible ? await vaultActions(invoice) : undefined);
   });
 });
 
