@@ -26,8 +26,12 @@ export function assess(invoice, contact, current, payments) {
     if (!current.preferences.some(entry => entry.chainId === invoice.chainId && entry.token === invoice.token)) {
       ask.push('The seller has no published preference for this payment route.');
     }
-    if (units(invoice.amount, contact.decimals) > units(contact.limit, contact.decimals)) {
-      ask.push('Invoice exceeds the independently saved per-invoice spending limit.');
+    try {
+      if (units(invoice.amount, contact.decimals) > units(contact.limit, contact.decimals)) {
+        ask.push('Invoice exceeds the independently saved per-invoice spending limit.');
+      }
+    } catch {
+      ask.push('Invoice amount exceeds the precision or range supported by this asset.');
     }
   }
   const decision = block.length ? 'BLOCK' : ask.length ? 'ASK' : 'PAY';

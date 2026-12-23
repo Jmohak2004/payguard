@@ -85,3 +85,12 @@ test('a chain switch before dispatch releases the reservation without sending', 
   assert.deepEqual(methods,['eth_chainId']);
   assert.equal((await desk.review(invoice,contact)).decision,'PAY');
 });
+
+test('unsupported asset precision produces a recorded review decision', async () => {
+  const {desk,contact,invoice} = await setup();
+  const result = await desk.review({...invoice, amount: '0.000000001'}, contact);
+  assert.equal(result.decision, 'ASK');
+  assert.match(result.reasons.join(' '), /precision/);
+  assert.equal(result.approvalId, undefined);
+  assert.equal((await desk.snapshot()).events.at(-1).type, 'ASK');
+});
