@@ -18,6 +18,14 @@ export function validateInvoice(raw) {
     chainId: supportedChain(raw.chainId), token: asset(raw.token), amount: decimal(raw.amount), due };
 }
 
+const labels = new Map(fields.map(key => [key.toLowerCase(), key]));
+for (const translation of [
+  ['vendedor', 'número', 'dirección', 'red', 'activo', 'importe', 'vencimiento'],
+  ['vendeur', 'numéro', 'adresse', 'réseau', 'actif', 'montant', 'échéance'],
+]) {
+  translation.forEach((label, index) => labels.set(label, fields[index]));
+}
+
 function parseInvoiceObject(source) {
   const data = JSON.parse(source);
   // JSON.parse keeps only the last occurrence. Scan validated tokens at root depth.
@@ -45,7 +53,7 @@ export function extractInvoice(text) {
   const data = {};
   for (const line of source.split(/\r?\n/)) {
     const colon = line.indexOf(':');
-    const field = fields.find(key => key.toLowerCase() === line.slice(0, colon).trim().toLowerCase());
+    const field = labels.get(line.slice(0, colon).trim().normalize('NFC').toLowerCase());
     if (colon < 1 || !field) continue;
     if (Object.hasOwn(data, field)) throw new Error('Ambiguous invoice field: ' + field);
     data[field] = line.slice(colon + 1).trim();

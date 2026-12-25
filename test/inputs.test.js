@@ -48,3 +48,12 @@ test('duplicate JSON keys cannot override a visible amount', () => {
 test('incomplete imports list all missing fields', () => {
   assert.throws(() => extractInvoice('seller: vendor.eth'), /number, address, chainId, token, amount, due/);
 });
+
+test('localized labels share the same validation and duplicate detection', () => {
+  for (const keys of ['Vendedor Número Dirección Red Activo Importe Vencimiento',
+    'Vendeur Numéro Adresse Réseau Actif Montant Échéance']) {
+    const text = keys.normalize('NFD').split(' ').map((k,i) => k + ': ' + Object.values(fields)[i]).join('\n');
+    assert.deepEqual(extractInvoice(text), fields);
+    assert.throws(() => extractInvoice(text + '\namount: 42'), /Ambiguous/);
+  }
+});
