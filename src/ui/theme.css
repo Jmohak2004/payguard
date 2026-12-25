@@ -143,3 +143,7 @@ summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
   .activity-tools { grid-template-columns: minmax(0, 1fr); }
   .activity-tools button { justify-self: start; }
 }
+
+#byte-count { text-align: right; font-variant-numeric: tabular-nums; }
+#invoice:invalid:not(:placeholder-shown) + #byte-count { color: #982b22; }
+.actions { gap: .75rem; flex-wrap: wrap; }

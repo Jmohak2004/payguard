@@ -98,6 +98,16 @@ byId('export-activity').addEventListener('click', () => perform(async () => {
   note('Activity exported.');
 }));
 
+function measureInvoice() {
+  const input = byId('invoice');
+  const bytes = new TextEncoder().encode(input.value).length;
+  const warning = bytes > 16384 ? 'Invoice exceeds 16 KiB.' : '';
+  input.setCustomValidity(warning);
+  byId('byte-count').textContent = warning || bytes.toLocaleString() + ' / ' + (16384).toLocaleString() + ' bytes';
+}
+
+byId('invoice').addEventListener('input', measureInvoice);
+
 function clearReview() {
   byId('review-result').replaceChildren();
 }
@@ -111,6 +121,7 @@ async function selectMode(next) {
   const isPractice = mode === 'practice';
   byId('mode').value = mode;
   byId('review-form').reset();
+  measureInvoice();
   byId('contact-form').reset();
   byId('agent-form').reset();
   byId('activity-search').value = '';
@@ -179,6 +190,7 @@ byId('example').addEventListener('click', () => perform(async () => {
     return;
   }
   byId('invoice').value = await desk.sample(contact);
+  measureInvoice();
   byId('file-hint').textContent = 'Practice invoice loaded';
   clearReview();
 }));
@@ -196,6 +208,7 @@ byId('upload').addEventListener('change', event => {
       } catch {
         throw new Error('The invoice must be a readable UTF-8 text file.');
       }
+      measureInvoice();
       byId('file-hint').textContent = file.name;
       note('Invoice imported for review.');
     } finally {
