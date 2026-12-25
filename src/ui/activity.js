@@ -111,6 +111,26 @@ export function activityFilters() {
     from: byId('from-day').value, to: byId('to-day').value};
 }
 
+function appendPages(list, rows, label, render) {
+  if (!rows.length) return;
+  const section = element('div');
+  const more = button('', () => appendBatch(true));
+  let offset = 0;
+  function appendBatch(focus) {
+    const batch = rows.slice(offset, offset + 25).map(render);
+    section.append(...batch);
+    offset += batch.length;
+    more.hidden = offset >= rows.length;
+    more.textContent = 'Show more ' + label + ' (' + (rows.length - offset) + ' remaining)';
+    if (focus) {
+      batch[0].tabIndex = -1;
+      batch[0].focus();
+    }
+  }
+  list.append(section, more);
+  appendBatch(false);
+}
+
 export function renderActivity(snapshot, mode, reconcile, anchor) {
   const list = byId('history');
   list.replaceChildren();
@@ -140,7 +160,8 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
     list.append(summary);
   }
   if (payments.length) list.append(element('h3', 'Payments', 'history-heading'));
-  for (const payment of payments.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt))) {
+  payments.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+  appendPages(list, payments, 'payments', payment => {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', payment.seller + ' · ' + payment.number), fields([
       ['Action', payment.action], ['Recipient', payment.address], ['Asset', payment.token],
@@ -174,16 +195,17 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
         row.append(button('Check payment status', () => reconcile(payment.id)));
       }
     }
-    list.append(row);
-  }
+    return row;
+  });
   if (events.length) list.append(element('h3', 'Audit events', 'history-heading'));
-  for (const event of events.sort((a,b) => new Date(b.at) - new Date(a.at))) {
+  events.sort((a,b) => new Date(b.at) - new Date(a.at));
+  appendPages(list, events, 'audit events', event => {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', event.type), element('time', dateText(event.at), 'meta'), element('p', printable(event.detail)));
     const evidence = element('details');
     evidence.append(element('summary', 'Audit evidence'), fields([['Digest', event.digest], ['Previous digest', event.previous ?? 'First event'], ['HCS', event.anchored ? printable(event.anchored) : 'Unanchored']]));
     if (mode === 'testnet' && !event.anchored) evidence.append(button('Anchor digest to HCS', () => anchor(event.digest)));
     row.append(evidence);
-    list.append(row);
-  }
+    return row;
+  });
 }
