@@ -110,7 +110,11 @@ function measureInvoice() {
   byId('byte-count').textContent = warning || bytes.toLocaleString() + ' / ' + (16384).toLocaleString() + ' bytes';
 }
 
-byId('invoice').addEventListener('input', measureInvoice);
+byId('invoice').addEventListener('input', () => {
+  measureInvoice();
+  byId('model').checked = false;
+  byId('file-hint').textContent = 'TXT or JSON · 16 KiB max';
+});
 
 function clearReview() {
   stopExpiryTimer();
@@ -174,8 +178,6 @@ byId('discard').addEventListener('click', () => {
   const input = byId('invoice');
   input.value = '';
   input.dispatchEvent(new Event('input', {bubbles: true}));
-  byId('file-hint').textContent = 'TXT or JSON · 16 KiB max';
-  byId('model').checked = false;
   note('');
   input.focus();
 });
@@ -215,6 +217,7 @@ byId('upload').addEventListener('change', event => {
       } catch {
         throw new Error('The invoice must be a readable UTF-8 text file.');
       }
+      byId('model').checked = false;
       measureInvoice();
       byId('file-hint').textContent = file.name;
       note('Invoice imported for review.');
@@ -229,7 +232,9 @@ byId('review-form').addEventListener('submit', event => {
   event.preventDefault();
   perform(async () => {
     clearReview();
-    const invoice = await desk.extract(byId('invoice').value, byId('model').checked);
+    const useModel = byId('model').checked;
+    byId('model').checked = false;
+    const invoice = await desk.extract(byId('invoice').value, useModel);
     const contact = chosenContact(snapshot.contacts);
     const result = await desk.review(invoice, contact ?? null);
     await refresh();
