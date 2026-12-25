@@ -152,6 +152,16 @@ byId('contact-form').addEventListener('submit', event => {
   });
 });
 
+byId('discard').addEventListener('click', () => {
+  const input = byId('invoice');
+  input.value = '';
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+  byId('file-hint').textContent = 'TXT or JSON · 16 KiB max';
+  byId('model').checked = false;
+  note('');
+  input.focus();
+});
+
 byId('template').addEventListener('click', () => {
   const input = byId('invoice');
   if (input.value.trim()) return note('Clear the invoice before inserting a template.', true);
