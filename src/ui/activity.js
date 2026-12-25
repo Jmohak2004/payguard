@@ -143,9 +143,14 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
   for (const payment of payments.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt))) {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', payment.seller + ' · ' + payment.number), fields([
+      ['Action', payment.action], ['Recipient', payment.address], ['Asset', payment.token],
       ['Amount', payment.amount + ' ' + payment.symbol], ['Network', chainName(payment.chainId)],
       ['Status', payment.status], ['Created', dateText(payment.createdAt)], ...(payment.hash ? [['Transaction', payment.hash]] : []),
     ]));
+    row.append(button('Download payment record', () => {
+      const record = {version: 1, environment: mode, exportedAt: new Date().toISOString(), payment};
+      download(JSON.stringify(record, null, 2), 'application/json', 'payguard-' + mode + '-' + payment.id + '.json');
+    }));
     if (mode === 'testnet' && needsFollowUp(payment)) {
       if (!payment.hash) {
         const recovery = element('form');
