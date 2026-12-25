@@ -111,6 +111,11 @@ export function activityFilters() {
     from: byId('from-day').value, to: byId('to-day').value};
 }
 
+function activityTime(value) {
+  const utc = byId('display-time').value === 'UTC';
+  return utc ? new Date(value).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : dateText(value);
+}
+
 function appendPages(list, rows, label, render) {
   if (!rows.length) return;
   const section = element('div');
@@ -166,7 +171,7 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
     row.append(element('h3', payment.seller + ' · ' + payment.number), fields([
       ['Action', payment.action], ['Recipient', payment.address], ['Asset', payment.token],
       ['Amount', payment.amount + ' ' + payment.symbol], ['Network', chainName(payment.chainId)],
-      ['Status', payment.status], ['Created', dateText(payment.createdAt)], ...(payment.hash ? [['Transaction', payment.hash]] : []),
+      ['Status', payment.status], ['Created', activityTime(payment.createdAt)], ...(payment.hash ? [['Transaction', payment.hash]] : []),
     ]));
     row.append(button('Download payment record', () => {
       const record = {version: 1, environment: mode, exportedAt: new Date().toISOString(), payment};
@@ -201,7 +206,7 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
   events.sort((a,b) => new Date(b.at) - new Date(a.at));
   appendPages(list, events, 'audit events', event => {
     const row = element('article', undefined, 'activity-row');
-    row.append(element('h3', event.type), element('time', dateText(event.at), 'meta'), element('p', printable(event.detail)));
+    row.append(element('h3', event.type), element('time', activityTime(event.at), 'meta'), element('p', printable(event.detail)));
     const evidence = element('details');
     evidence.append(element('summary', 'Audit evidence'), fields([['Digest', event.digest], ['Previous digest', event.previous ?? 'First event'], ['HCS', event.anchored ? printable(event.anchored) : 'Unanchored']]));
     if (mode === 'testnet' && !event.anchored) evidence.append(button('Anchor digest to HCS', () => anchor(event.digest)));

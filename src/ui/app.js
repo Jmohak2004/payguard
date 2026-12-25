@@ -103,7 +103,7 @@ byId('reset-filters').addEventListener('click', () => {
   refreshActivity();
 });
 
-for (const id of ['activity-search', 'record-kind', 'from-day', 'to-day']) byId(id).addEventListener('input', () => {
+for (const id of ['activity-search', 'record-kind', 'from-day', 'to-day', 'display-time']) byId(id).addEventListener('input', () => {
   if (snapshot && !busy) refreshActivity();
 });
 
