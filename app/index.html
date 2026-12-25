@@ -29,6 +29,19 @@
         <div class="layout">
           <section class="panel workpanel" aria-labelledby="review-title">
             <div class="panel-heading"><span class="tile" aria-hidden="true">↗</span><div><h2 id="review-title">Review an invoice</h2><p>Use payment details from the original invoice.</p></div></div>
+            <details id="batch">
+              <summary>Check multiple invoices</summary>
+              <p>Compare up to 50 files with saved sellers and payment history in this browser. Each payment still requires individual verification.</p>
+              <label for="batch-files">Choose invoice files</label>
+              <input id="batch-files" type="file" accept=".txt,.json,text/plain,application/json" multiple aria-describedby="batch-help">
+              <p id="batch-help" class="meta">TXT or JSON · 16 KiB each · New files replace this list</p>
+              <p id="batch-summary" aria-live="polite"></p>
+              <div id="batch-controls" hidden>
+                <label class="checkbox"><input id="issues-only" type="checkbox">Show flagged files only</label>
+                <button id="clear-batch" type="button" class="text-btn">Clear file list</button>
+              </div>
+              <div id="batch-list"></div>
+            </details>
             <form id="review-form">
               <label for="seller-choice">Saved seller</label>
               <select id="seller-choice"><option value="">Choose a seller</option></select>

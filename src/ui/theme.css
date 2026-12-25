@@ -157,3 +157,12 @@ summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
 .totals p { font: .85rem/1.6 var(--mono); }
 
 .exports { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+#batch { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 9px; background: #f4f7ed; }
+#batch summary { font-weight: 650; color: var(--pine); cursor: pointer; }
+#batch p { font-size: .88rem; line-height: 1.5; }
+#batch-files { width: 100%; font-size: .88rem; }
+#batch-files::file-selector-button { background: var(--pine); color: white; border: none; padding: .65rem; border-radius: 6px; cursor: pointer; }
+#batch-list { max-height: 50vh; overflow-y: auto; padding-inline: .3rem; }
+#batch-summary:empty { display: none; }
+.batch-warning { color: #893e18; font-weight: 600; }

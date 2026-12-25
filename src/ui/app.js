@@ -1,4 +1,5 @@
 import './theme.css';
+import {clearBatch, renderBatch, setupBatch} from './batch.js';
 import {readInvoiceFile} from '../core/batch.js';
 import {invoiceTemplate} from '../core/invoice.js';
 import {createDesk} from '../desk.js';
@@ -18,6 +19,7 @@ async function refresh() {
   const latest = await currentDesk.snapshot();
   if (desk !== currentDesk) return;
   snapshot = latest;
+  renderBatch(snapshot);
   renderContacts(snapshot.contacts);
   refreshActivity();
   await refreshVault();
@@ -146,6 +148,8 @@ async function selectMode(next) {
   mode = next;
   const isPractice = mode === 'practice';
   byId('mode').value = mode;
+  clearBatch();
+  byId('batch').open = false;
   byId('review-form').reset();
   measureInvoice();
   byId('contact-form').reset();
@@ -285,6 +289,14 @@ window.addEventListener('pageshow', event => {
     clearReview();
     await refresh();
   });
+});
+
+setupBatch(perform, () => snapshot, async () => {
+  const latest = await desk.snapshot();
+  snapshot = latest;
+  renderContacts(snapshot.contacts);
+  refreshActivity();
+  return latest;
 });
 
 showView(false);
