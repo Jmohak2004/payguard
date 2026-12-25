@@ -44,3 +44,7 @@ test('duplicate JSON keys cannot override a visible amount', () => {
   assert.deepEqual(extractInvoice(json), fields);
   assert.throws(() => extractInvoice('{"am\\u006funt":"9",' + json.slice(1)), /Ambiguous/);
 });
+
+test('incomplete imports list all missing fields', () => {
+  assert.throws(() => extractInvoice('seller: vendor.eth'), /number, address, chainId, token, amount, due/);
+});

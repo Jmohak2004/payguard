@@ -4,6 +4,8 @@ const fields = ['seller', 'number', 'address', 'chainId', 'token', 'amount', 'du
 
 export function validateInvoice(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Expected an invoice object.');
+  const missing = fields.filter(key => !Object.hasOwn(raw, key) || raw[key] === '');
+  if (missing.length) throw new Error('Missing invoice fields: ' + missing.join(', '));
   const { number, due } = raw;
   if (typeof number !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9./_-]{0,63}$/.test(number)) {
     throw new Error('Use a 1–64 character invoice number without spaces.');
