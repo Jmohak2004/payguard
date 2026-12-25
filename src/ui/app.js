@@ -5,7 +5,7 @@ import {relayPost, relayStatus} from '../../server/client.js';
 import {byId, fields, note, showView} from './elements.js';
 import {chosenContact, renderContacts} from './contacts.js';
 import {announceVaultResult, clearVault, exportActivity, renderActivity, renderVaultRequests, vaultHost} from './activity.js';
-import {renderReceipt, renderReview} from './review.js';
+import {renderReceipt, renderReview, stopExpiryTimer} from './review.js';
 
 let desk;
 let snapshot;
@@ -109,6 +109,7 @@ function measureInvoice() {
 byId('invoice').addEventListener('input', measureInvoice);
 
 function clearReview() {
+  stopExpiryTimer();
   byId('review-result').replaceChildren();
 }
 

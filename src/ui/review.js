@@ -28,6 +28,32 @@ function vaultResult(host, result) {
   }
 }
 
+let expiryTimer;
+export function stopExpiryTimer() {
+  clearInterval(expiryTimer);
+}
+
+function watchExpiry(panel, expiresAt) {
+  stopExpiryTimer();
+  const countdown = element('p', '', 'meta');
+  countdown.setAttribute('role', 'timer');
+  panel.append(countdown);
+  const update = () => {
+    const seconds = Math.ceil((expiresAt - Date.now()) / 1000);
+    if (seconds > 0) {
+      countdown.textContent = 'Approval expires in ' + seconds + ' s · ' + dateText(expiresAt);
+      return;
+    }
+    stopExpiryTimer();
+    panel.querySelectorAll('button').forEach(control => control.remove());
+    panel.querySelector('h3').textContent = 'Approval expired';
+    countdown.setAttribute('role', 'alert');
+    countdown.textContent = 'Verify the invoice again for a fresh approval.';
+  };
+  expiryTimer = setInterval(update, 1000);
+  update();
+}
+
 export function renderReview(invoice, review, mode, approve, vault) {
   const host = byId('review-result');
   const panel = element('section', undefined, 'result');
@@ -48,7 +74,6 @@ export function renderReview(invoice, review, mode, approve, vault) {
     ['Due date', dueText(invoice.due)], ['Funding', review.plan],
   ]));
   if (review.decision === 'PAY' && review.approvalId) {
-    if (review.expiresAt) panel.append(element('p', 'Approval expires ' + dateText(review.expiresAt) + '.', 'meta'));
     const action = funding ? 'funding swap' : 'payment';
     if (funding) panel.append(element('p', 'This approval covers the swap. Review the invoice again before paying the seller.'));
     panel.append(button('Approve ' + (mode === 'practice' ? 'practice ' : 'testnet ') + action, () => approve(review.approvalId), 'primary'));
@@ -74,6 +99,7 @@ export function renderReview(invoice, review, mode, approve, vault) {
     });
     panel.append(submit, out);
   }
+  if (review.expiresAt) watchExpiry(panel, review.expiresAt);
   host.replaceChildren(panel);
   title.focus({preventScroll: true});
   panel.scrollIntoView({block: 'nearest'});
