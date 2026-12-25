@@ -104,6 +104,10 @@ export function activityFilters() {
 export function renderActivity(snapshot, mode, reconcile, anchor) {
   const list = byId('history');
   list.replaceChildren();
+  const anchored = snapshot.events.filter(event => event.anchored).length;
+  byId('activity-note').textContent = mode === 'practice'
+    ? 'Practice · ' + snapshot.events.length + ' local audit events. No live anchors.'
+    : 'Testnet · ' + anchored + ' of ' + snapshot.events.length + ' audit events anchored to HCS.';
   const filters = activityFilters();
   if (filters.from && filters.to && filters.from > filters.to) {
     byId('result-count').textContent = 'Start date must be on or before the end date.';
@@ -162,7 +166,7 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', event.type), element('time', dateText(event.at), 'meta'), element('p', printable(event.detail)));
     const evidence = element('details');
-    evidence.append(element('summary', 'Audit evidence'), fields([['Digest', event.digest], ['HCS', event.anchored ? printable(event.anchored) : 'Unanchored']]));
+    evidence.append(element('summary', 'Audit evidence'), fields([['Digest', event.digest], ['Previous digest', event.previous ?? 'First event'], ['HCS', event.anchored ? printable(event.anchored) : 'Unanchored']]));
     if (mode === 'testnet' && !event.anchored) evidence.append(button('Anchor digest to HCS', () => anchor(event.digest)));
     row.append(evidence);
     list.append(row);
