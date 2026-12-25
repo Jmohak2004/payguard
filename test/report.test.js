@@ -13,3 +13,9 @@ test('follow-up includes unknown wallet outcomes and intersects with search', ()
     {payments: [snapshot.payments[2]], events: []});
   assert.deepEqual(filterActivity(snapshot, {kind: 'events'}).payments, []);
 });
+
+test('date boundaries include the whole last UTC day for both record types', () => {
+  const records = {payments: [{createdAt: '2028-02-29T23:59:59.999Z'}], events: [{at: '2028-03-01T00:00:00Z'}]};
+  assert.deepEqual(filterActivity(records, {from: '2028-02-29', to: '2028-02-29'}),
+    {payments: records.payments, events: []});
+});

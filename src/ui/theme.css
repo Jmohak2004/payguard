@@ -137,7 +137,7 @@ summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
 .format-help p { margin: .7rem 0 0; line-height: 1.5; }
 .format-help li { margin: .3rem 0; overflow-wrap: anywhere; }
 
-.activity-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem 1rem; margin-bottom: 1rem; }
+.activity-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .5rem 1rem; margin-bottom: 1rem; }
 .activity-tools label { min-width: 0; margin: 0; }
 .activity-tools :is(input,select) { margin-top: .4rem; min-width: 0; }
 @media (max-width: 560px) {
@@ -150,3 +150,5 @@ summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
 .actions { gap: .75rem; flex-wrap: wrap; }
 
 .seller-row button { margin: .25rem .5rem .25rem 0; max-width: 100%; overflow-wrap: anywhere; }
+
+#reset-filters { justify-self: start; }

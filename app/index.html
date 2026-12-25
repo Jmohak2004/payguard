@@ -79,6 +79,9 @@
               <option value="all">All activity</option><option value="payments">Payments</option>
               <option value="pending">Needs follow-up</option><option value="events">Audit events</option>
             </select></label>
+            <label>From (UTC)<input type="date" id="from-day"></label>
+            <label>Through (UTC)<input type="date" id="to-day"></label>
+            <button type="button" class="text-btn" id="reset-filters">Reset filters</button>
           </div>
           <p id="result-count" class="meta" aria-live="polite"></p>
           <div><button id="export-activity" class="secondary" type="button">Export activity JSON</button></div><div id="history"></div></section>

@@ -93,7 +93,17 @@ byId('seller-search').addEventListener('input', () => {
   if (snapshot && !busy) renderContacts(snapshot.contacts);
 });
 
-for (const id of ['activity-search', 'record-kind']) byId(id).addEventListener('input', () => {
+function resetFilters() {
+  byId('record-kind').value = 'all';
+  for (const id of ['activity-search', 'from-day', 'to-day']) byId(id).value = '';
+}
+
+byId('reset-filters').addEventListener('click', () => {
+  resetFilters();
+  refreshActivity();
+});
+
+for (const id of ['activity-search', 'record-kind', 'from-day', 'to-day']) byId(id).addEventListener('input', () => {
   if (snapshot && !busy) refreshActivity();
 });
 
@@ -134,8 +144,7 @@ async function selectMode(next) {
   byId('contact-form').reset();
   byId('agent-form').reset();
   byId('seller-search').value = '';
-  byId('record-kind').value = 'all';
-  byId('activity-search').value = '';
+  resetFilters();
   byId('agent-info').replaceChildren();
   byId('example').hidden = !isPractice;
   byId('agent-card').hidden = isPractice;

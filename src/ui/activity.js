@@ -97,17 +97,22 @@ function printable(detail) {
 }
 
 export function activityFilters() {
-  return {query: byId('activity-search').value, kind: byId('record-kind').value};
+  return {query: byId('activity-search').value, kind: byId('record-kind').value,
+    from: byId('from-day').value, to: byId('to-day').value};
 }
 
 export function renderActivity(snapshot, mode, reconcile, anchor) {
   const list = byId('history');
   list.replaceChildren();
   const filters = activityFilters();
+  if (filters.from && filters.to && filters.from > filters.to) {
+    byId('result-count').textContent = 'Start date must be on or before the end date.';
+    return;
+  }
   const {payments, events} = filterActivity(snapshot, filters);
   byId('result-count').textContent = 'Payments · ' + payments.length + '    Audit events · ' + events.length;
   if (!payments.length && !events.length) {
-    list.append(element('p', filters.query || filters.kind !== 'all' ? 'No activity matches these filters.' : 'No activity yet. Save a seller and review an invoice to start your audit trail.', 'empty'));
+    list.append(element('p', filters.from || filters.to || filters.query || filters.kind !== 'all' ? 'No activity matches these filters.' : 'No activity yet. Save a seller and review an invoice to start your audit trail.', 'empty'));
     return;
   }
   if (payments.length) list.append(element('h3', 'Payments', 'history-heading'));
