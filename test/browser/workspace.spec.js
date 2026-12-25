@@ -245,3 +245,41 @@ test('oversized ASCII drafts stay intact and cannot be submitted until corrected
   await input.fill('amount: 1');
   expect(await input.evaluate(node => node.validity.customError)).toBe(false);
 });
+
+test('batch review isolates broken files, preserves drafts and updates after payment', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 800});
+  const invoice = await savePracticeSeller(page);
+  const requests = [];
+  page.on('request', request => requests.push(request.url()));
+  const upload = (name, value) => ({name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value))});
+  const next = {...invoice, number: 'batch-02'};
+  const open = page.locator('#batch summary');
+  await open.click();
+  await page.locator('#batch-files').setInputFiles([
+    upload('good.json', next), upload('broken.json', {}), upload('limit.json', {...invoice, amount: '2'}),
+  ]);
+  await expect(page.locator('#batch-summary')).toHaveText('3 files checked · 2 flagged');
+  await expect(page.locator('#batch-list')).toContainText('Above saved limit');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const load = page.getByRole('button', {name: 'Load for review · good.json'});
+  await page.getByLabel('Show flagged files only').check();
+  await expect(load).toHaveCount(0);
+  await page.getByLabel('Show flagged files only').uncheck();
+  await load.click();
+  await expect(page.getByLabel('Invoice text')).toHaveValue(new RegExp(invoice.number));
+  await page.locator('#discard').click();
+  await load.click();
+  await expect(page.getByLabel('Invoice text')).toHaveValue(/batch-02/);
+  await expect(page.locator('#review-result')).toBeEmpty();
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await page.getByRole('button', {name: 'Approve practice payment'}).click();
+  await expect(page.locator('#review-result')).toContainText('Practice payment recorded');
+  await open.click();
+  await expect(page.locator('#batch-summary')).toHaveText('3 files checked · 3 flagged');
+  await expect(page.locator('#batch-list')).toContainText('Already recorded or pending');
+  expect(requests).toEqual([]);
+  await page.route('**/api/status', route => route.fulfill({json: {vault: false}}));
+  await page.getByLabel('Environment').selectOption('testnet');
+  await expect(page.locator('#batch-list')).toBeEmpty();
+  await expect(page.getByLabel('Invoice text')).toHaveValue('');
+});
