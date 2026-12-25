@@ -84,7 +84,7 @@ export async function createDesk(mode, options = {}) {
     const { symbol, decimals } = await network.metadata(chainId, token);
     units(limit, decimals);
     const saved = { name, chainId, token, address: address(record.address), rawPreference: record.rawPreference,
-      symbol, decimals, limit, revision: crypto.randomUUID() };
+      symbol, decimals, limit, confirmedAt: new Date(now()).toISOString(), revision: crypto.randomUUID() };
     await store.update(s => {
       const i = s.contacts.findIndex(c => sameContact(c, key));
       if (s.contacts[i]?.revision !== previous?.revision) throw new Error('Seller changed in another tab. Confirm it again.');

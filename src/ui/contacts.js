@@ -1,4 +1,4 @@
-import {button, byId, chainName, element, fields} from './elements.js';
+import {button, byId, chainName, dateText, element, fields} from './elements.js';
 
 export function renderContacts(contacts) {
   const picker = byId('seller-choice');
@@ -8,12 +8,14 @@ export function renderContacts(contacts) {
   directory.replaceChildren();
   for (const [i, contact] of contacts.entries()) {
     const key = [contact.name, contact.chainId, contact.token].join('/');
-    const option = new Option(contact.name + ' · ' + chainName(contact.chainId) + ' · ' + contact.symbol, key);
+    const option = new Option(contact.name + ' · ' + chainName(contact.chainId) + ' · ' + contact.symbol +
+      (contact.token === 'native' ? '' : ' · ' + contact.token), key);
     option.dataset.index = String(i);
     picker.add(option);
     const row = element('article', undefined, 'seller-row');
     row.append(element('h3', contact.name), element('p', chainName(contact.chainId)), fields([
       ['Payee', contact.address],
+      ['Contract', contact.token], ['Confirmed', contact.confirmedAt ? dateText(contact.confirmedAt) : 'Date unavailable'],
       ['Asset', contact.symbol], ['Limit', contact.limit + ' ' + contact.symbol],
     ]));
     row.append(button('Reconfirm ' + contact.name, () => {
