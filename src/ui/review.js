@@ -1,5 +1,5 @@
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
-import {dueText} from './format.js';
+import {dueText, localAmount} from './format.js';
 import {invoiceKey} from '../core/policy.js';
 
 function vaultResult(host, result) {
@@ -40,9 +40,11 @@ export function renderReview(invoice, review, mode, approve, vault) {
   const reasons = element('ul');
   for (const reason of review.reasons) reasons.append(element('li', reason));
   if (reasons.childElementCount) panel.append(reasons);
+  const localized = localAmount(invoice.amount);
   panel.append(fields([
     ['Invoice', invoice.number], ['Seller', invoice.seller], ['Recipient', invoice.address],
     ['Network', chainName(invoice.chainId)], ['Asset', invoice.token], ['Amount', invoice.amount],
+    ...(localized === invoice.amount ? [] : [['Local format', localized]]),
     ['Due date', dueText(invoice.due)], ['Funding', review.plan],
   ]));
   if (review.decision === 'PAY' && review.approvalId) {

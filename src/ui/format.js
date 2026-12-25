@@ -7,3 +7,12 @@ export function dueText(due, now = Date.now(), locale) {
   const relative = new Intl.RelativeTimeFormat(locale, {numeric: 'auto'}).format(days, 'day');
   return due + ' · ' + date + ' (' + relative + ', UTC)';
 }
+
+export function localAmount(amount, locale) {
+  const [whole, fraction] = amount.split('.');
+  const format = new Intl.NumberFormat(locale);
+  const grouped = format.format(BigInt(whole));
+  if (!fraction) return grouped;
+  const separator = format.formatToParts(1.1).find(part => part.type === 'decimal').value;
+  return grouped + separator + Array.from(fraction, digit => format.format(Number(digit))).join('');
+}
