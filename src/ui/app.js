@@ -119,7 +119,8 @@ byId('export-activity').addEventListener('click', () => perform(async () => {
 
 function measureInvoice() {
   const input = byId('invoice');
-  const bytes = new TextEncoder().encode(input.value).length;
+  // Every UTF-16 code unit requires at least one UTF-8 byte. Avoid encoding huge pastes.
+  const bytes = input.value.length > 16384 ? input.value.length : new TextEncoder().encode(input.value).length;
   const warning = bytes > 16384 ? 'Invoice exceeds 16 KiB.' : '';
   input.setCustomValidity(warning);
   byId('byte-count').textContent = warning || bytes.toLocaleString() + ' / ' + (16384).toLocaleString() + ' bytes';

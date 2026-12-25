@@ -235,3 +235,13 @@ test('mobile activity exports only matching payments and retains the complete JS
   expect(record.payment.number).toBe('first-1');
   expect(record.environment).toBe('practice');
 });
+
+test('oversized ASCII drafts stay intact and cannot be submitted until corrected', async ({page}) => {
+  const input = page.getByLabel('Invoice text');
+  const text = 'x'.repeat(16384) + '\namount: 2';
+  await input.fill(text);
+  expect(await input.inputValue()).toBe(text);
+  expect(await input.evaluate(node => node.validity.customError)).toBe(true);
+  await input.fill('amount: 1');
+  expect(await input.evaluate(node => node.validity.customError)).toBe(false);
+});
