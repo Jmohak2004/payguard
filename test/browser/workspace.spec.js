@@ -200,3 +200,38 @@ test('template protects existing text and edits revoke extraction consent', asyn
   await expect(input).toHaveValue('');
   await expect(input).toBeFocused();
 });
+
+test('mobile activity exports only matching payments and retains the complete JSON history', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 800});
+  const invoice = await savePracticeSeller(page);
+  for (const number of ['first-1', 'second-2']) {
+    await page.getByLabel('Invoice text').fill(JSON.stringify({...invoice, number}));
+    await page.getByRole('button', {name: 'Verify invoice'}).click();
+    await page.getByRole('button', {name: 'Approve practice payment'}).click();
+    await expect(page.locator('#review-result')).toContainText('Practice payment recorded');
+  }
+  await page.getByRole('link', {name: 'View activity'}).click();
+  await page.locator('#record-kind').selectOption('pending');
+  await expect(page.locator('#history')).toContainText('No activity matches');
+  await page.locator('#reset-filters').click();
+  await page.locator('#display-time').selectOption('UTC');
+  await page.locator('#activity-search').fill('first-1');
+  await expect(page.locator('#history')).toContainText('UTC');
+  await page.locator('.totals summary').click();
+  await expect(page.locator('.totals')).toContainText('simulated · 1 HBAR');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  async function content(selector) {
+    const pending = page.waitForEvent('download');
+    await page.locator(selector).click();
+    const {readFile} = await import('node:fs/promises');
+    return readFile(await (await pending).path(), 'utf8');
+  }
+  const csv = await content('#export-payments');
+  expect(csv).toContain('first-1');
+  expect(csv).not.toContain('second-2');
+  expect(JSON.parse(await content('#export-activity')).payments).toHaveLength(2);
+  const record = JSON.parse(await content('#history button:has-text("Download payment record")'));
+  expect(record.payment.number).toBe('first-1');
+  expect(record.environment).toBe('practice');
+});
