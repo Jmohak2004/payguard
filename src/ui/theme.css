@@ -147,3 +147,5 @@ summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
 #byte-count { text-align: right; font-variant-numeric: tabular-nums; }
 #invoice:invalid:not(:placeholder-shown) + #byte-count { color: #982b22; }
 .actions { gap: .75rem; flex-wrap: wrap; }
+
+.seller-row button { margin: .25rem .5rem .25rem 0; max-width: 100%; overflow-wrap: anywhere; }

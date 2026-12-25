@@ -21,6 +21,11 @@ export function renderContacts(contacts) {
       ['Contract', contact.token], ['Confirmed', contact.confirmedAt ? dateText(contact.confirmedAt) : 'Date unavailable'],
       ['Asset', contact.symbol], ['Limit', contact.limit + ' ' + contact.symbol],
     ]));
+    row.append(button('Use ' + contact.name, () => {
+      picker.value = key;
+      picker.dispatchEvent(new Event('input', {bubbles: true}));
+      location.hash = 'workspace';
+    }));
     row.append(button('Reconfirm ' + contact.name, () => {
       byId('ens').value = contact.name;
       byId('chain').value = String(contact.chainId);
