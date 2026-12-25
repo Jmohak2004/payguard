@@ -93,7 +93,7 @@ byId('seller-search').addEventListener('input', () => {
   if (snapshot && !busy) renderContacts(snapshot.contacts);
 });
 
-byId('activity-search').addEventListener('input', () => {
+for (const id of ['activity-search', 'record-kind']) byId(id).addEventListener('input', () => {
   if (snapshot && !busy) refreshActivity();
 });
 
@@ -134,6 +134,7 @@ async function selectMode(next) {
   byId('contact-form').reset();
   byId('agent-form').reset();
   byId('seller-search').value = '';
+  byId('record-kind').value = 'all';
   byId('activity-search').value = '';
   byId('agent-info').replaceChildren();
   byId('example').hidden = !isPractice;

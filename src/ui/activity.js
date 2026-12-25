@@ -1,3 +1,4 @@
+import {filterActivity, needsFollowUp} from '../core/report.js';
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
 
 export function vaultHost() {
@@ -95,15 +96,18 @@ function printable(detail) {
   return typeof detail === 'string' ? detail : JSON.stringify(detail);
 }
 
+export function activityFilters() {
+  return {query: byId('activity-search').value, kind: byId('record-kind').value};
+}
+
 export function renderActivity(snapshot, mode, reconcile, anchor) {
   const list = byId('history');
   list.replaceChildren();
-  const query = byId('activity-search').value.trim().toLowerCase();
-  const matches = record => !query || JSON.stringify(record).toLowerCase().includes(query);
-  const payments = snapshot.payments.filter(matches);
-  const events = snapshot.events.filter(matches);
+  const filters = activityFilters();
+  const {payments, events} = filterActivity(snapshot, filters);
+  byId('result-count').textContent = 'Payments · ' + payments.length + '    Audit events · ' + events.length;
   if (!payments.length && !events.length) {
-    list.append(element('p', query ? 'No activity matches your search.' : 'No activity yet. Save a seller and review an invoice to start your audit trail.', 'empty'));
+    list.append(element('p', filters.query || filters.kind !== 'all' ? 'No activity matches these filters.' : 'No activity yet. Save a seller and review an invoice to start your audit trail.', 'empty'));
     return;
   }
   if (payments.length) list.append(element('h3', 'Payments', 'history-heading'));
@@ -113,7 +117,7 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
       ['Amount', payment.amount + ' ' + payment.symbol], ['Network', chainName(payment.chainId)],
       ['Status', payment.status], ['Created', dateText(payment.createdAt)], ...(payment.hash ? [['Transaction', payment.hash]] : []),
     ]));
-    if (mode === 'testnet' && !['paid','confirmed','failed','funded','cancelled','simulated','reverted'].includes(String(payment.status).toLowerCase())) {
+    if (mode === 'testnet' && needsFollowUp(payment)) {
       if (!payment.hash) {
         const recovery = element('form');
         const label = element('label', 'Transaction hash from your wallet');
