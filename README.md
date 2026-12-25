@@ -22,6 +22,42 @@ For development use `npm run dev`. The Vite server proxies local API calls to po
 
 Paste JSON, enter one labeled field per line, or import a UTF-8 TXT or JSON file up to 16 KiB. Required fields are `seller`, `number`, `address`, `chainId`, `token`, `amount` and `due`. Use an exact decimal string for the amount and YYYY-MM-DD for the date. The asset is `native` or a token contract address. **Use practice invoice** generates a valid copy for the selected practice seller. In live mode a separate checkbox authorizes sending free text to the configured extraction service.
 
+### International invoices
+
+Use **Invoice format → Insert blank template** for a new draft. The local text parser recognizes the following labels. JSON uses the English keys exactly as shown. Each field may occur once, including across languages.
+
+| English | Español | Français |
+| --- | --- | --- |
+| seller | vendedor | vendeur |
+| number | número | numéro |
+| address | dirección | adresse |
+| chainId | red | réseau |
+| token | activo | actif |
+| amount | importe | montant |
+| due | vencimiento | échéance |
+
+For example, replace the recipient with your independently confirmed practice address before verifying this Spanish invoice.
+
+```text
+vendedor: design-studio.eth
+número: INV-2028-02
+dirección: 0x1212121212121212121212121212121212121212
+red: 296
+activo: native
+importe: 0.125
+vencimiento: 2028-02-29
+```
+
+Keep ASCII identifiers, decimal points and ISO dates in every language. Review shows the original amount alongside the browser’s local format when they differ. The due date follows UTC calendar days. Expired approvals require a new review. Editing or importing a draft resets AI extraction consent.
+
+### Reconcile and export
+
+1. Open **Activity** and select **Needs follow-up** to find pending and dispatching attempts. Select **Payments** to include completed attempts.
+2. Search by seller or invoice. Both date boundaries include the entire UTC day. Changing the history timestamp display affects only the displayed time.
+3. Expand the totals to see paid and simulated amounts grouped separately by chain and asset. Funding swaps and unresolved attempts do not contribute.
+4. Export filtered payments as CSV, including matches beyond the first 25 visible records. Import identifiers and amounts as text in spreadsheets. The full JSON export ignores filters and includes all events and payments in the selected environment.
+5. Use **Download payment record** for a single attempt. Check its status and environment before sharing. Downloads may contain addresses and transaction details. A simulated or pending record does not establish settlement.
+
 ## How payment works
 
 | Stage | Behavior |
