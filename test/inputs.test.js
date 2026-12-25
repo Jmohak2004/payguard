@@ -38,3 +38,9 @@ test('chain IDs must be numeric IDs or decimal strings', () => {
     assert.throws(() => supportedChain(value));
   }
 });
+
+test('duplicate JSON keys cannot override a visible amount', () => {
+  const json = JSON.stringify({...fields, notes: [{amount: 5}]});
+  assert.deepEqual(extractInvoice(json), fields);
+  assert.throws(() => extractInvoice('{"am\\u006funt":"9",' + json.slice(1)), /Ambiguous/);
+});

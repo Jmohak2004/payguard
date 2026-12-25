@@ -16,11 +16,28 @@ export function validateInvoice(raw) {
     chainId: supportedChain(raw.chainId), token: asset(raw.token), amount: decimal(raw.amount), due };
 }
 
+function parseInvoiceObject(source) {
+  const data = JSON.parse(source);
+  // JSON.parse keeps only the last occurrence. Scan validated tokens at root depth.
+  const seen = new Set();
+  let depth = 0;
+  for (const [token] of source.matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}[\]]/g)) {
+    if (token === '{' || token === '[') depth++;
+    else if (token === '}' || token === ']') depth--;
+    else if (depth === 1 && token.endsWith(':')) {
+      const key = JSON.parse(token.slice(0, -1));
+      if (seen.has(key)) throw new Error('Ambiguous invoice field: ' + key);
+      seen.add(key);
+    }
+  }
+  return data;
+}
+
 export function extractInvoice(text) {
   if (typeof text !== 'string' || new TextEncoder().encode(text).length > 16384 || !text.trim()) throw new Error('Enter an invoice up to 16 KiB long.');
   const source = text.trim();
   if (source.startsWith('{')) {
-    try { return validateInvoice(JSON.parse(source)); }
+    try { return validateInvoice(parseInvoiceObject(source)); }
     catch (err) { if (err instanceof SyntaxError) throw new Error('Invoice JSON is invalid.'); throw err; }
   }
   const data = {};
