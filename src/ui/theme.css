@@ -155,3 +155,5 @@ summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
 
 .totals { padding: 1rem; background: #edf3e6; border-radius: 8px; margin-top: 1rem; overflow-wrap: anywhere; }
 .totals p { font: .85rem/1.6 var(--mono); }
+
+.exports { display: flex; flex-wrap: wrap; gap: .6rem; }

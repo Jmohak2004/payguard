@@ -84,7 +84,9 @@
             <button type="button" class="text-btn" id="reset-filters">Reset filters</button>
           </div>
           <p id="result-count" class="meta" aria-live="polite"></p>
-          <div><button id="export-activity" class="secondary" type="button">Export activity JSON</button></div><div id="history"></div></section>
+          <div class="exports"><button id="export-payments" class="secondary" type="button">Export filtered payments CSV</button>
+            <button id="export-activity" class="secondary" type="button">Export activity JSON (all)</button></div>
+          <p class="meta">JSON includes all records. Import CSV amounts and identifiers as text to retain precision.</p><div id="history"></div></section>
       </section>
     </main>
     <footer><span>PayGuard</span><a href="../payguard-walkthrough.mp4">Watch the 2-minute practice walkthrough</a></footer>

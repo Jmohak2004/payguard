@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterActivity, paymentTotals} from '../src/core/report.js';
+import {filterActivity, paymentTotals, paymentsCsv} from '../src/core/report.js';
 
 const snapshot = {
   payments: [{status: 'paid', seller: 'a.eth'}, {status: 'pending', seller: 'b.eth'}, {status: 'dispatching', seller: 'a.eth'}],
@@ -26,4 +26,11 @@ test('totals exclude swaps and pending rows and never combine distinct assets or
     {...row, action: 'fund'}, {...row, status: 'pending'}, {...row, status: 'simulated'},
     {...row, chainId: 11155111}, {...row, token: 'other'}]);
   assert.deepEqual(totals.map(group => group.amount), ['9007199254740995.4001', '1.2', '1.2', '1.2']);
+});
+
+test('spreadsheet export quotes delimiters, neutralizes formulas and preserves decimal text', () => {
+  const csv = paymentsCsv([{symbol: ' =SUM("a,b")', amount: '0.000000000000000001'}], 'practice');
+  assert.ok(csv.includes(`"' =SUM(""a,b"")"`));
+  assert.ok(csv.includes('"0.000000000000000001"'));
+  assert.equal(csv.split('\r\n')[1].split(',')[0], '"practice"');
 });

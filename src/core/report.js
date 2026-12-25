@@ -33,3 +33,17 @@ export function paymentTotals(payments) {
     return {...identity, amount};
   });
 }
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  const escaped = /^\s*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
+  return '"' + escaped.replaceAll('"', '""') + '"';
+}
+
+export function paymentsCsv(payments, environment) {
+  const columns = ['environment', 'createdAt', 'seller', 'number', 'action', 'status',
+    'chainId', 'token', 'symbol', 'amount', 'baseUnits', 'due', 'address', 'hash'];
+  const rows = payments.map(payment => columns.map(key =>
+    csvCell(key === 'environment' ? environment : payment[key])).join(','));
+  return [columns.join(','), ...rows].join('\r\n') + '\r\n';
+}

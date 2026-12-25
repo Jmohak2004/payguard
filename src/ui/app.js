@@ -4,7 +4,7 @@ import {createDesk} from '../desk.js';
 import {relayPost, relayStatus} from '../../server/client.js';
 import {byId, fields, note, showView} from './elements.js';
 import {chosenContact, renderContacts} from './contacts.js';
-import {announceVaultResult, clearVault, exportActivity, renderActivity, renderVaultRequests, vaultHost} from './activity.js';
+import {announceVaultResult, clearVault, exportActivity, exportPayments, renderActivity, renderVaultRequests, vaultHost} from './activity.js';
 import {renderReceipt, renderReview, stopExpiryTimer} from './review.js';
 
 let desk;
@@ -106,6 +106,11 @@ byId('reset-filters').addEventListener('click', () => {
 for (const id of ['activity-search', 'record-kind', 'from-day', 'to-day']) byId(id).addEventListener('input', () => {
   if (snapshot && !busy) refreshActivity();
 });
+
+byId('export-payments').addEventListener('click', () => perform(async () => {
+  exportPayments(snapshot, mode);
+  note('Matching payments exported.');
+}));
 
 byId('export-activity').addEventListener('click', () => perform(async () => {
   exportActivity(await desk.snapshot(), mode);

@@ -1,4 +1,4 @@
-import {filterActivity, needsFollowUp, paymentTotals} from '../core/report.js';
+import {filterActivity, needsFollowUp, paymentTotals, paymentsCsv} from '../core/report.js';
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
 
 export function vaultHost() {
@@ -82,10 +82,20 @@ export function renderVaultRequests(host, requests, decide) {
 export function exportActivity(snapshot, mode) {
   const payload = {version: 1, environment: mode, exportedAt: new Date().toISOString(),
     payments: snapshot.payments, events: snapshot.events};
-  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'}));
+  download(JSON.stringify(payload, null, 2), 'application/json', 'payguard-' + mode + '-activity.json');
+}
+
+export function exportPayments(snapshot, mode) {
+  const {payments} = filterActivity(snapshot, activityFilters());
+  if (!payments.length) throw new Error('No payments match these filters.');
+  download('\uFEFF' + paymentsCsv(payments, mode), 'text/csv;charset=utf-8', 'payguard-' + mode + '-payments.csv');
+}
+
+function download(text, type, filename) {
+  const url = URL.createObjectURL(new Blob([text], {type}));
   const link = element('a');
   link.href = url;
-  link.download = 'payguard-' + mode + '-activity.json';
+  link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();
