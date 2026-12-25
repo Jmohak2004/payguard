@@ -1,4 +1,4 @@
-import {filterActivity, needsFollowUp} from '../core/report.js';
+import {filterActivity, needsFollowUp, paymentTotals} from '../core/report.js';
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
 
 export function vaultHost() {
@@ -114,6 +114,16 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
   if (!payments.length && !events.length) {
     list.append(element('p', filters.from || filters.to || filters.query || filters.kind !== 'all' ? 'No activity matches these filters.' : 'No activity yet. Save a seller and review an invoice to start your audit trail.', 'empty'));
     return;
+  }
+  const totals = paymentTotals(payments);
+  if (totals.length) {
+    const summary = element('details', undefined, 'totals');
+    summary.append(element('summary', 'Paid and simulated totals for these filters'));
+    for (const group of totals) {
+      summary.append(element('p', [group.status, group.amount + ' ' + group.symbol,
+        chainName(group.chainId), group.token].join(' · ')));
+    }
+    list.append(summary);
   }
   if (payments.length) list.append(element('h3', 'Payments', 'history-heading'));
   for (const payment of payments.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt))) {

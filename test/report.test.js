@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterActivity} from '../src/core/report.js';
+import {filterActivity, paymentTotals} from '../src/core/report.js';
 
 const snapshot = {
   payments: [{status: 'paid', seller: 'a.eth'}, {status: 'pending', seller: 'b.eth'}, {status: 'dispatching', seller: 'a.eth'}],
@@ -18,4 +18,12 @@ test('date boundaries include the whole last UTC day for both record types', () 
   const records = {payments: [{createdAt: '2028-02-29T23:59:59.999Z'}], events: [{at: '2028-03-01T00:00:00Z'}]};
   assert.deepEqual(filterActivity(records, {from: '2028-02-29', to: '2028-02-29'}),
     {payments: records.payments, events: []});
+});
+
+test('totals exclude swaps and pending rows and never combine distinct assets or environments', () => {
+  const row = {chainId: 296, token: 'native', amount: '1.2', status: 'paid'};
+  const totals = paymentTotals([row, {...row, amount: '9007199254740993.0001'}, row,
+    {...row, action: 'fund'}, {...row, status: 'pending'}, {...row, status: 'simulated'},
+    {...row, chainId: 11155111}, {...row, token: 'other'}]);
+  assert.deepEqual(totals.map(group => group.amount), ['9007199254740995.4001', '1.2', '1.2', '1.2']);
 });

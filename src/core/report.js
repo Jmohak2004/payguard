@@ -13,3 +13,23 @@ export function filterActivity(snapshot, {query = '', kind = 'all', from, to} = 
     events: ['events', 'all'].includes(kind) ? snapshot.events.filter(matches) : [],
   };
 }
+
+export function paymentTotals(payments) {
+  const groups = new Map();
+  for (const {status, action, token, chainId, symbol, amount} of payments) {
+    if (action === 'fund' || !['paid', 'simulated'].includes(status)) continue;
+    const key = [status, chainId, token].join('/');
+    const group = groups.get(key) ?? {status, chainId, token, symbol, sum: 0n, scale: 0};
+    const [whole, fraction = ''] = amount.split('.');
+    const scale = Math.max(group.scale, fraction.length);
+    group.sum = group.sum * 10n ** BigInt(scale - group.scale)
+      + BigInt(whole + fraction.padEnd(scale, '0'));
+    group.scale = scale;
+    groups.set(key, group);
+  }
+  return Array.from(groups.values(), ({sum, scale, ...identity}) => {
+    const digits = sum.toString().padStart(scale + 1, '0');
+    const amount = scale ? digits.slice(0, -scale) + '.' + digits.slice(-scale) : digits;
+    return {...identity, amount};
+  });
+}
