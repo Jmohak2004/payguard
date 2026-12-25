@@ -50,6 +50,14 @@ vencimiento: 2028-02-29
 
 Keep ASCII identifiers, decimal points and ISO dates in every language. Review shows the original amount alongside the browser’s local format when they differ. The due date follows UTC calendar days. Expired approvals require a new review. Editing or importing a draft resets AI extraction consent.
 
+### Check multiple invoices
+
+In **Workspace**, open **Check multiple invoices** and select up to 50 UTF-8 TXT or JSON files, each at most 16 KiB. The check runs locally against the current environment’s saved sellers and payment history. It uses the same labels and exact decimal rules as single-file import. One unreadable file does not prevent the others from being checked.
+
+- **Show flagged files only** highlights malformed inputs, duplicate bills, existing reservations, missing seller routes, recipient differences, and amount or precision issues. All copies of the same seller and invoice number are flagged across networks.
+- **Load for review** puts one readable invoice in the editor. Clear any existing draft first. Independently select the saved seller and use **Verify invoice** for current records and funding. The batch check cannot authorize a payment.
+- **Clear file list** discards the in-memory batch. **Clear invoice** separately clears the editor. Switching environments clears both. Selecting another batch replaces the entire list.
+
 ### Reconcile and export
 
 1. Open **Activity** and select **Needs follow-up** to find pending and dispatching attempts. Select **Payments** to include completed attempts.
