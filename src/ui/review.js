@@ -1,4 +1,5 @@
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
+import {dueText} from './format.js';
 import {invoiceKey} from '../core/policy.js';
 
 function vaultResult(host, result) {
@@ -42,7 +43,7 @@ export function renderReview(invoice, review, mode, approve, vault) {
   panel.append(fields([
     ['Invoice', invoice.number], ['Seller', invoice.seller], ['Recipient', invoice.address],
     ['Network', chainName(invoice.chainId)], ['Asset', invoice.token], ['Amount', invoice.amount],
-    ['Due date', invoice.due], ['Funding', review.plan],
+    ['Due date', dueText(invoice.due)], ['Funding', review.plan],
   ]));
   if (review.decision === 'PAY' && review.approvalId) {
     if (review.expiresAt) panel.append(element('p', 'Approval expires ' + dateText(review.expiresAt) + '.', 'meta'));
