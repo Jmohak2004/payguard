@@ -89,6 +89,10 @@ async function perform(action) {
   }
 }
 
+byId('seller-search').addEventListener('input', () => {
+  if (snapshot && !busy) renderContacts(snapshot.contacts);
+});
+
 byId('activity-search').addEventListener('input', () => {
   if (snapshot && !busy) refreshActivity();
 });
@@ -125,6 +129,7 @@ async function selectMode(next) {
   measureInvoice();
   byId('contact-form').reset();
   byId('agent-form').reset();
+  byId('seller-search').value = '';
   byId('activity-search').value = '';
   byId('agent-info').replaceChildren();
   byId('example').hidden = !isPractice;
@@ -158,6 +163,7 @@ byId('contact-form').addEventListener('submit', event => {
       token: byId('token').value.trim(), limit: byId('limit').value.trim(), confirmed: byId('confirmed').checked,
     });
     clearReview();
+    byId('seller-search').value = '';
     await refresh();
     byId('confirmed').checked = false;
     note('Seller saved. Select the seller in the invoice workspace to start verification.');
