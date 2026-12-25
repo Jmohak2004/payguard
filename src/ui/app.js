@@ -1,4 +1,5 @@
 import './theme.css';
+import {readInvoiceFile} from '../core/batch.js';
 import {invoiceTemplate} from '../core/invoice.js';
 import {createDesk} from '../desk.js';
 import {relayPost, relayStatus} from '../../server/client.js';
@@ -226,13 +227,7 @@ byId('upload').addEventListener('change', event => {
   perform(async () => {
     clearReview();
     try {
-      if (!/\.(txt|json)$/i.test(file.name) || file.size > 16384) throw new Error('Choose a TXT or JSON file of 16 KiB or less.');
-      const decoder = new TextDecoder('utf-8', {fatal: true});
-      try {
-        byId('invoice').value = decoder.decode(await file.arrayBuffer());
-      } catch {
-        throw new Error('The invoice must be a readable UTF-8 text file.');
-      }
+      byId('invoice').value = await readInvoiceFile(file);
       byId('model').checked = false;
       measureInvoice();
       byId('file-hint').textContent = file.name;
