@@ -168,3 +168,35 @@ test('activity can be searched without losing the full history', async ({page}) 
   await search.clear();
   await expect(page.locator('#history')).toContainText('Seller confirmed');
 });
+
+test('French invoice keeps the exact amount and expires without a reload', async ({page}) => {
+  const invoice = await savePracticeSeller(page);
+  const labels = ['Vendeur', 'Numéro', 'Adresse', 'Réseau', 'Actif', 'Montant', 'Échéance'];
+  const values = [invoice.seller, invoice.number, invoice.address, invoice.chainId, invoice.token, '0.123400', invoice.due];
+  await page.getByLabel('Invoice text').fill(labels.map((label, i) => label + ': ' + values[i]).join('\n'));
+  await page.clock.install();
+  await page.getByRole('button', {name: 'Verify invoice'}).click();
+  await expect(page.locator('#review-result')).toContainText('0.123400');
+  await expect(page.locator('#review-result')).toContainText(invoice.due);
+  await page.clock.fastForward(91000);
+  await expect(page.locator('#review-result')).toContainText('Approval expired');
+  await expect(page.getByRole('button', {name: 'Approve practice payment'})).toHaveCount(0);
+});
+
+test('template protects existing text and edits revoke extraction consent', async ({page}) => {
+  await page.route('**/api/status', route => route.fulfill({json: {vault: false}}));
+  await page.getByLabel('Environment').selectOption('testnet');
+  await page.locator('.format-help summary').click();
+  await page.locator('#template').click();
+  const input = page.getByLabel('Invoice text');
+  await expect(input).toHaveValue(/chainId:/);
+  await page.locator('#model').check();
+  await input.fill('é'.repeat(8300));
+  await expect(page.locator('#model')).not.toBeChecked();
+  await expect(page.locator('#byte-count')).toContainText('exceeds');
+  await page.locator('#template').click();
+  await expect(input).toHaveValue('é'.repeat(8300));
+  await page.locator('#discard').click();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+});
