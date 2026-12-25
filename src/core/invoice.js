@@ -66,3 +66,5 @@ export function sampleInvoice(contact) {
   return JSON.stringify({ seller: contact.name, number: 'INV-' + crypto.randomUUID().slice(0, 8),
     address: contact.address, chainId: contact.chainId, token: contact.token, amount: contact.limit, due }, null, 2);
 }
+
+export const invoiceTemplate = fields.map(key => key + ': ').join('\n');

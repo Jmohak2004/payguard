@@ -1,4 +1,5 @@
 import './theme.css';
+import {invoiceTemplate} from '../core/invoice.js';
 import {createDesk} from '../desk.js';
 import {relayPost, relayStatus} from '../../server/client.js';
 import {byId, fields, note, showView} from './elements.js';
@@ -149,6 +150,15 @@ byId('contact-form').addEventListener('submit', event => {
     byId('confirmed').checked = false;
     note('Seller saved. Select the seller in the invoice workspace to start verification.');
   });
+});
+
+byId('template').addEventListener('click', () => {
+  const input = byId('invoice');
+  if (input.value.trim()) return note('Clear the invoice before inserting a template.', true);
+  input.value = invoiceTemplate;
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+  input.focus();
+  input.setSelectionRange(8, 8);
 });
 
 byId('example').addEventListener('click', () => perform(async () => {
