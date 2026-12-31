@@ -12,6 +12,11 @@ function expectedFunding(payment) {
 
 export async function checkReceipt(payment, client, hash = payment.hash) {
   if (!/^0x[0-9a-fA-F]{64}$/.test(hash ?? '')) throw new Error('Supply the transaction hash from wallet history to reconcile this attempt.');
+  if (!payment || typeof payment !== 'object' || typeof payment.account !== 'string' ||
+      !payment.transaction || typeof payment.transaction.to !== 'string' ||
+      typeof payment.transaction.data !== 'string' || payment.transaction.value === undefined) {
+    throw new Error('Saved payment record is incomplete and cannot be reconciled automatically.');
+  }
   if (await client.getChainId() !== payment.chainId) throw new Error('Wrong receipt network.');
   const [tx, receipt] = await Promise.all([
     client.getTransaction({ hash }), client.getTransactionReceipt({ hash })

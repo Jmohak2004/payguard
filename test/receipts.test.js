@@ -29,6 +29,14 @@ test('funding requires a receipt for the expected token shortfall delivered to t
   await assert.rejects(checkReceipt(attempt,receipt([transfer(account,address,18n)])),/delivery/);
 });
 
+test('incomplete saved payment records fail reconciliation with a clear error', async () => {
+  const client = receipt();
+  for (const broken of [{...payment, transaction: undefined}, {...payment, account: undefined},
+    {...payment, transaction: {...payment.transaction, value: undefined}}]) {
+    await assert.rejects(checkReceipt(broken, client), /incomplete/);
+  }
+});
+
 test('receipt reconciliation rejects mismatched transaction identity', async () => {
   const client = receipt([transfer(account,address,25n)]);
   const tx = await client.getTransaction();
