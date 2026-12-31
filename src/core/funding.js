@@ -31,6 +31,13 @@ export async function prepareFunding(invoice, contact, deps = {}) {
     }
     const provider = invoice.chainId === 296 ? quoteSaucer : quoteUniswap;
     const quote = await (deps.quote ?? provider)({ client, token: invoice.token, amountOut: amount - balance, account, slippageBps: SLIPPAGE_BPS });
+    if (!quote || typeof quote !== 'object' || typeof quote.amountIn !== 'bigint' ||
+        typeof quote.maxAmountIn !== 'bigint' || quote.amountIn <= 0n ||
+        quote.maxAmountIn < quote.amountIn || quote.maxAmountIn >= 2n ** 256n ||
+        !quote.transaction || quote.transaction.value !== quote.maxAmountIn ||
+        (quote.expiresAt !== undefined && !Number.isFinite(quote.expiresAt))) {
+      throw new Error('Funding quote does not match the invoice shortfall. Review again.');
+    }
     transaction = quote.transaction;
     expiresAt = quote.expiresAt;
     action = 'fund';

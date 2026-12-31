@@ -27,3 +27,17 @@ test('token inventory pays directly or funds exactly the shortfall with an expli
   assert.equal((await prepareFunding(bill,contact,deps)).action,'fund');
   await assert.rejects(prepareFunding({...bill,due:'2099-12-31'},contact,deps),/48 hours/);
 });
+test('quotes that do not fund the exact shortfall are rejected', async () => {
+  const bill = {...invoice, token, due: new Date().toISOString().slice(0, 10)};
+  const contact = {decimals: 2, symbol: 'TOK'};
+  for (const quote of [
+    {amountIn: 900n, maxAmountIn: 800n, transaction: {to: token, data: '0x1234', value: 800n}},
+    {amountIn: 900n, maxAmountIn: 905n, transaction: {to: token, data: '0x1234', value: 904n}},
+    {amountIn: 0n, maxAmountIn: 0n, transaction: {to: token, data: '0x1234', value: 0n}},
+    {amountIn: 900n, maxAmountIn: 905n, transaction: {to: token, data: '0x1234', value: 905n}, expiresAt: NaN},
+  ]) {
+    const deps = network(undefined, 3n);
+    deps.quote = async () => quote;
+    await assert.rejects(prepareFunding(bill, contact, deps), /does not match/);
+  }
+});
