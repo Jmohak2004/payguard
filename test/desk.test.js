@@ -64,6 +64,21 @@ test('approval re-resolves seller and checks asset metadata before invoking the 
   assert.equal((await desk.review(invoice,contact)).decision,'ASK');
   assert.equal((await desk.snapshot()).payments.length,0);
 });
+test('removing a seller invalidates pending approvals and records the removal', async () => {
+  const {desk,contact,invoice} = await setup();
+  const {decision,approvalId} = await desk.review(invoice,contact);
+  assert.equal(decision,'PAY');
+  await assert.rejects(desk.removeContact('stale-revision'), /already removed or changed/);
+  const removed = await desk.removeContact(contact.revision);
+  assert.equal(removed.name, contact.name);
+  const state = await desk.snapshot();
+  assert.equal(state.contacts.length, 0);
+  assert.equal(state.events.at(-1).type, 'Seller removed');
+  await assert.rejects(desk.approve(approvalId), /expired|changed/);
+  assert.equal((await desk.review(invoice, null)).decision, 'ASK');
+  assert.equal(state.payments.length, 0);
+});
+
 test('unknown submission stays reserved and receipt recovery never dispatches again', async () => {
   const {desk,network,contact,invoice} = await setup();
   let sends = 0;

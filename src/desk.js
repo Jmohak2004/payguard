@@ -105,6 +105,21 @@ export async function createDesk(mode, options = {}) {
     return saved;
   }
 
+  async function removeContact(revision) {
+    const state = await store.read();
+    const contact = state.contacts.find(c => c.revision === revision);
+    if (!contact) throw new Error('Seller was already removed or changed. Refresh and try again.');
+    intents.clear();
+    await store.update(s => {
+      const index = s.contacts.findIndex(c => c.revision === revision);
+      if (index < 0) throw new Error('Seller changed in another tab. Refresh and try again.');
+      s.contacts.splice(index, 1);
+      appendEvent(s, 'Seller removed', contact.name + ' / ' + contact.address, now());
+    });
+    void flushAudit();
+    return contact;
+  }
+
   async function review(raw, selected) {
     intents.clear();
     const invoice = validateInvoice(raw);
@@ -172,7 +187,7 @@ export async function createDesk(mode, options = {}) {
     } finally { void flushAudit(); }
   }
   return {
-    snapshot: store.read, saveContact, review, approve, reconcile, anchor, sample: sampleInvoice,
+    snapshot: store.read, saveContact, removeContact, review, approve, reconcile, anchor, sample: sampleInvoice,
     async extract(text, useModel = false) {
       if (!useModel) return extractInvoice(text);
       if (practice) throw new Error('Use the local extractor in practice mode.');
