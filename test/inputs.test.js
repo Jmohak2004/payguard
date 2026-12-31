@@ -26,6 +26,14 @@ test('base unit conversion is exact and bounded before signing', () => {
   assert.throws(() => units((2n**256n).toString(),0));
 });
 
+test('token precision reaches the 256-bit integer limit and no further', () => {
+  assert.equal(units('1', 77), 10n ** 77n);
+  assert.equal(units('0.0000000000000000000000000000000000000001', 40), 1n);
+  assert.throws(() => units('1', 78), /precision/);
+  assert.throws(() => units('1', -1), /precision/);
+  assert.throws(() => units('1', 1.5), /precision/);
+});
+
 test('invoice size is measured in UTF-8 bytes', () => {
   const text = JSON.stringify({...fields, notes: 'é'.repeat(9000)});
   assert.ok(text.length < 16384);

@@ -40,7 +40,7 @@ export function decimal(value) {
 
 export function units(value, decimals) {
   const [whole, fraction = ''] = decimal(value).split('.');
-  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36 || fraction.length > decimals) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 77 || fraction.length > decimals) {
     throw new Error('Amount exceeds the precision supported by this asset.');
   }
   const n = BigInt(whole + fraction.padEnd(decimals, '0'));
