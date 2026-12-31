@@ -147,6 +147,40 @@ export function createVaultService({ env = process.env, client, pending, readRet
     });
   }
 
+  /** Shared approve/cancel path: one decision per on-chain request id. */
+  async function resolveRequest(body, action) {
+    requireEnabled();
+    requireFields(body, ['id']);
+    checkTxId(body.id);
+    if (decided.has(body.id)) throw new ServiceError(409, 'This vault request is already resolved.');
+    if (deciding.has(body.id)) throw new ServiceError(409, 'This vault request is already being decided.');
+    deciding.add(body.id);
+    try {
+      const agent = chain();
+      const open = await findOpenRequest(agent, body.id);
+      if (!open.some(entry => entry.txId === body.id)) {
+        throw new ServiceError(409, 'This vault request is already resolved.');
+      }
+      try {
+        const result = action === 'approve' ? await agent.approveRequest(body.id) : await agent.cancelRequest(body.id);
+        decided.set(body.id, action === 'approve' ? 'approved' : 'cancelled');
+        await store.remove(body.id).catch(() => {});
+        return {
+          status: result.status,
+          id: result.txId,
+          txId: result.txId,
+          txHash: String(result.txHash),
+          explorerUrl: String(result.explorerUrl),
+        };
+      } catch (error) {
+        if (error instanceof ServiceError) throw error;
+        return { ...explainVaultError(error), id: body.id };
+      }
+    } finally {
+      deciding.delete(body.id);
+    }
+  }
+
   return {
     /** No secrets: RPC URLs and private keys never leave the server. */
     status() {
@@ -218,72 +252,10 @@ export function createVaultService({ env = process.env, client, pending, readRet
      * Human approval: the owner signs an approve meta-tx for the on-chain
      * record and the broadcaster submits it (bypassing the releaseTime wait).
      */
-    async approve(body) {
-      requireEnabled();
-      requireFields(body, ['id']);
-      checkTxId(body.id);
-      if (decided.has(body.id)) throw new ServiceError(409, 'This vault request is already resolved.');
-      if (deciding.has(body.id)) throw new ServiceError(409, 'This vault request is already being decided.');
-      deciding.add(body.id);
-      try {
-        const agent = chain();
-        const open = await findOpenRequest(agent, body.id);
-        if (!open.some(entry => entry.txId === body.id)) {
-          throw new ServiceError(409, 'This vault request is already resolved.');
-        }
-        try {
-          const result = await agent.approveRequest(body.id);
-          decided.set(body.id, 'approved');
-          await store.remove(body.id).catch(() => {});
-          return {
-            status: 'approved',
-            id: result.txId,
-            txId: result.txId,
-            txHash: String(result.txHash),
-            explorerUrl: String(result.explorerUrl),
-          };
-        } catch (error) {
-          if (error instanceof ServiceError) throw error;
-          return { ...explainVaultError(error), id: body.id };
-        }
-      } finally {
-        deciding.delete(body.id);
-      }
-    },
+    approve: body => resolveRequest(body, 'approve'),
 
     /** Human rejection: cancels the on-chain time-lock record via owner-signed meta-tx. */
-    async reject(body) {
-      requireEnabled();
-      requireFields(body, ['id']);
-      checkTxId(body.id);
-      if (decided.has(body.id)) throw new ServiceError(409, 'This vault request is already resolved.');
-      if (deciding.has(body.id)) throw new ServiceError(409, 'This vault request is already being decided.');
-      deciding.add(body.id);
-      try {
-        const agent = chain();
-        const open = await findOpenRequest(agent, body.id);
-        if (!open.some(entry => entry.txId === body.id)) {
-          throw new ServiceError(409, 'This vault request is already resolved.');
-        }
-        try {
-          const result = await agent.cancelRequest(body.id);
-          decided.set(body.id, 'cancelled');
-          await store.remove(body.id).catch(() => {});
-          return {
-            status: 'cancelled',
-            id: result.txId,
-            txId: result.txId,
-            txHash: String(result.txHash),
-            explorerUrl: String(result.explorerUrl),
-          };
-        } catch (error) {
-          if (error instanceof ServiceError) throw error;
-          return { ...explainVaultError(error), id: body.id };
-        }
-      } finally {
-        deciding.delete(body.id);
-      }
-    },
+    reject: body => resolveRequest(body, 'reject'),
 
     /** Pending on-chain requests with display metadata; the chain is the source of truth. */
     async list() {
