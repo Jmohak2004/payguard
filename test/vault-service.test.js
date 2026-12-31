@@ -392,6 +392,17 @@ test('a disabled vault refuses service calls and reports itself off', async t =>
   await assert.rejects(off.list(), /not configured/);
 });
 
+test('a vault submission refuses the zero address as recipient', async t => {
+  const chain = fakeChain();
+  const { service } = await setup(t, chain);
+  for (const decision of ['PAY', 'ASK']) {
+    await assert.rejects(service.submit(submitBody({ decision, to: '0x' + '00'.repeat(20) })), {
+      status: 400, message: /nonzero recipient/,
+    });
+  }
+  assert.deepEqual([chain.calls.sign.length, chain.calls.request.length], [0, 0]);
+});
+
 test('concurrent submissions for the same invoice make one chain request', async t => {
   const chain = fakeChain();
   const { service } = await setup(t, chain);

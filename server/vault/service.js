@@ -53,8 +53,8 @@ function checkSubmit(env, body, tokenDecimals) {
   if (typeof body.seller !== 'string' || !body.seller || body.seller.length > 253) {
     throw new ServiceError(400, 'A vault submission needs a seller name.');
   }
-  if (typeof body.to !== 'string' || !ADDRESS_RE.test(body.to)) {
-    throw new ServiceError(400, 'A vault submission needs a recipient address.');
+  if (typeof body.to !== 'string' || !ADDRESS_RE.test(body.to) || /^0x0{40}$/i.test(body.to)) {
+    throw new ServiceError(400, 'A vault submission needs a nonzero recipient address.');
   }
   if (!Array.isArray(body.reasons) || body.reasons.some(reason => typeof reason !== 'string' || reason.length > 500)) {
     throw new ServiceError(400, 'A vault submission needs reasons as text.');
