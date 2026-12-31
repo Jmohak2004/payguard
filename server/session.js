@@ -54,7 +54,10 @@ export function checkHost(req, configuredOrigin, options) {
     if (req.method === 'POST') {
       const host = effectiveHost(req, true);
       const origin = req.headers.origin;
-      if (typeof origin !== 'string' || origin === 'null' || !host || origin !== 'https://' + host) {
+      let url, expected;
+      try { url = new URL(origin); } catch { url = null; }
+      try { expected = new URL('https://' + host).host; } catch { expected = null; }
+      if (!url || !expected || url.protocol !== 'https:' || url.origin !== origin || url.host !== expected) {
         throw new ServiceError(403, 'Open the app on its own origin.');
       }
     }

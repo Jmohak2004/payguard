@@ -34,6 +34,17 @@ test('public mode requires exact same-origin POSTs', () => {
   throws403(() => checkHost(req({ method: 'POST', headers: { host: 'demo.vercel.app', origin: 'http://demo.vercel.app' } }), undefined, PUBLIC));
 });
 
+test('public mode compares host names case-insensitively and ignores the default port', () => {
+  assert.doesNotThrow(() => checkHost(req({ method: 'POST',
+    headers: { host: 'Demo.Vercel.App', origin: 'https://demo.vercel.app' } }), undefined, PUBLIC));
+  assert.doesNotThrow(() => checkHost(req({ method: 'POST',
+    headers: { host: 'demo.vercel.app:443', origin: 'https://demo.vercel.app' } }), undefined, PUBLIC));
+  throws403(() => checkHost(req({ method: 'POST',
+    headers: { host: 'demo.vercel.app:8443', origin: 'https://demo.vercel.app' } }), undefined, PUBLIC));
+  throws403(() => checkHost(req({ method: 'POST',
+    headers: { host: 'demo.vercel.app', origin: 'https://demo.vercel.app/path' } }), undefined, PUBLIC));
+});
+
 test('public mode falls back to x-forwarded-host only when host is missing', () => {
   assert.doesNotThrow(() => checkHost(req({ method: 'POST',
     headers: { 'x-forwarded-host': 'demo.vercel.app', origin: 'https://demo.vercel.app' } }), undefined, PUBLIC));
