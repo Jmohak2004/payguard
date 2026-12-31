@@ -29,6 +29,8 @@ Copy credentials into the ignored `.env` file or provide them through the proces
 
 `GET /api/status` reports available capabilities, sets a same-site HttpOnly cookie and returns a per-session request token. The browser client supplies the matching cookie, Origin and `X-PayGuard-Token` on POST requests. Session credentials expire when the relay restarts. The relay binds to IPv4 loopback, checks the HTTP Host and port, and exposes no cross-origin access policy. It processes up to six provider requests concurrently and 40 requests per minute.
 
+Wrong methods on known routes return HTTP 405. A declared `Content-Length` above 64 KiB is rejected with HTTP 413 before the body is read. When the limit is reached the relay answers HTTP 429 with `Retry-After: 60`. Static files support single `bytes` Range requests, so the walkthrough video can seek. Hashed files under `/assets/` are served as immutable. Other responses stay `no-store`.
+
 | POST route | Accepted JSON | Response |
 | --- | --- | --- |
 | `/api/extract` | `{text}` | `{invoice}` with seller, number, address, decimal amount, token, chainId and due |
@@ -51,7 +53,7 @@ If a result stays uncertain, compare the saved transaction ID and digest against
 ## Verify
 
 ```sh
-node --test test/server*.test.js
+npm run test:relay
 ```
 
 The suite uses temporary directories, ephemeral loopback ports and injected responses for external providers. It checks CSRF controls, origin and method restrictions, payload bounds, static-file containment, exact-output quote binding, model refusals, HCS deduplication and restart recovery. External keys and token transfers are unnecessary for this suite.
