@@ -43,6 +43,9 @@ test('metadata needs a decimal txId and display details', async t => {
   await assert.rejects(store.create(metadata({ invoiceKey: '' })), /invoice key/);
   await assert.rejects(store.create(metadata({ seller: '' })), /seller/);
   await assert.rejects(store.create(metadata({ to: 'nope' })), /recipient/);
+  for (const amount of ['', 'five', '-1', '1e3', 5]) {
+    await assert.rejects(store.create(metadata({ amount })), /amount/, String(amount));
+  }
 });
 
 test('writes are atomic and leave no .tmp files behind', async t => {

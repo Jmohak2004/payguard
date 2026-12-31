@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/pro
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ServiceError } from '../errors.js';
+import { decimal } from '../../src/core/inputs.js';
 
 const TXID_RE = /^\d{1,30}$/;
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -26,7 +27,11 @@ function checkMetadata(value) {
   if (typeof to !== 'string' || !ADDRESS_RE.test(to)) {
     throw new ServiceError(400, 'A vault request needs a recipient address.');
   }
-  if (typeof amount !== 'string' || !amount) throw new ServiceError(400, 'A vault request needs an amount.');
+  try {
+    decimal(amount);
+  } catch {
+    throw new ServiceError(400, 'A vault request needs a positive decimal amount.');
+  }
   if (!Array.isArray(reasons) || reasons.some(reason => typeof reason !== 'string' || reason.length > 500)) {
     throw new ServiceError(400, 'A vault request needs reasons as text.');
   }
