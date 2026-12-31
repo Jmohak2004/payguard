@@ -45,6 +45,15 @@ test('the vault defaults to Sepolia USDC with 6 decimals', () => {
   assert.equal(vaultEnabled(validEnv()), true);
 });
 
+test('the Sepolia RPC URL must be an http or https URL', () => {
+  for (const url of ['not-a-url', 'ws://127.0.0.1:8545', 'file:///etc/passwd', '']) {
+    assert.throws(() => readVaultConfig(validEnv({ SEPOLIA_RPC_URL: url })), /SEPOLIA_RPC_URL/, url);
+  }
+  for (const url of ['http://127.0.0.1:8545', 'https://rpc.example.org/key']) {
+    assert.equal(readVaultConfig(validEnv({ SEPOLIA_RPC_URL: url })).rpcUrl, url);
+  }
+});
+
 test('explicit token and decimals are honoured, garbage is refused', () => {
   const custom = '0x' + 'aa'.repeat(20);
   const config = readVaultConfig(validEnv({ VAULT_TOKEN: custom, VAULT_TOKEN_DECIMALS: '18' }));

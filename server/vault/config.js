@@ -50,6 +50,14 @@ export function readVaultConfig(env = process.env) {
     throw new Error(`Vault is not configured. Missing: ${missing.join(', ')}.`);
   }
   const invalid = [];
+  let rpcUrl;
+  try {
+    const url = new URL(env.SEPOLIA_RPC_URL);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Unsupported protocol');
+    rpcUrl = env.SEPOLIA_RPC_URL;
+  } catch {
+    invalid.push('SEPOLIA_RPC_URL');
+  }
   let agentPrivateKey;
   try {
     agentPrivateKey = normalizePrivateKey(env.AGENT_PRIVATE_KEY);
@@ -96,7 +104,7 @@ export function readVaultConfig(env = process.env) {
     );
   }
   return Object.freeze({
-    rpcUrl: env.SEPOLIA_RPC_URL,
+    rpcUrl,
     vaultAddress: env.VAULT_ADDRESS || undefined,
     agentPrivateKey,
     broadcasterPrivateKey,
