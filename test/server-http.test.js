@@ -49,6 +49,14 @@ test('relay enforces method, payload size, JSON and content type', async t => {
   assert.equal((await post('/api/extract', 'a'.repeat(70_000))).status, 413);
 });
 
+test('rate limiting answers 429 with a Retry-After hint', async t => {
+  const { post } = await fixture(t);
+  for (let i = 0; i < 40; i++) assert.equal((await post('/api/extract', '{"text":"invoice"}')).status, 503);
+  const limited = await post('/api/extract', '{"text":"invoice"}');
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '60');
+});
+
 test('declared oversized bodies are rejected before the body is read', async t => {
   const { origin, data, cookie } = await fixture(t);
   const status = await new Promise((resolve, reject) => {

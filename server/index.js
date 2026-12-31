@@ -89,6 +89,7 @@ export function createRelay({ env = process.env, fetcher = fetch, connectAudit,
       if (!res.headersSent && !res.destroyed) {
         const body = { error: error instanceof ServiceError ? error.message : 'Local relay could not complete this request.' };
         if (error instanceof ServiceError && error.code) body.code = error.code;
+        if (error instanceof ServiceError && error.status === 429) res.setHeader('Retry-After', '60');
         json(res, error instanceof ServiceError ? error.status : 500, body);
       }
     }
