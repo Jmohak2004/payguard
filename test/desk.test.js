@@ -95,6 +95,17 @@ test('unsupported asset precision produces a recorded review decision', async ()
   assert.equal((await desk.snapshot()).events.at(-1).type, 'ASK');
 });
 
+test('a reconcile hash must match the hash recorded for the attempt', async () => {
+  const {desk,network,contact,invoice} = await setup();
+  network.receipt = async () => { throw new Error('offline'); };
+  const {approvalId} = await desk.review(invoice,contact);
+  const pending = await desk.approve(approvalId);
+  assert.equal(pending.status,'pending');
+  await assert.rejects(desk.reconcile(pending.id, '0x' + 'aa'.repeat(32)), /differs/);
+  network.receipt = async () => 'paid';
+  assert.equal((await desk.reconcile(pending.id)).status,'paid');
+});
+
 test('wallet connection detects a network switch during account authorization', async () => {
   const { walletAccount } = await import('../src/core/wallet.js');
   let reads = 0;

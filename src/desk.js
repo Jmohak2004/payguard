@@ -128,6 +128,9 @@ export async function createDesk(mode, options = {}) {
     const payment = (await store.read()).payments.find(p => p.id === id);
     if (!payment) throw new Error('Unknown payment attempt.');
     if (!['pending','dispatching'].includes(payment.status)) return payment;
+    if (suppliedHash !== undefined && payment.hash && suppliedHash.toLowerCase() !== payment.hash) {
+      throw new Error('Supplied hash differs from the hash recorded for this attempt.');
+    }
     const hash = (payment.hash ?? suppliedHash)?.toLowerCase();
     const status = await network.receipt(payment, hash);
     const updated = await recordReceipt(store, payment, hash, status);
