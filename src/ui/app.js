@@ -20,9 +20,19 @@ async function refresh() {
   if (desk !== currentDesk) return;
   snapshot = latest;
   renderBatch(snapshot);
-  renderContacts(snapshot.contacts);
+  renderContacts(snapshot.contacts, removeSeller);
   refreshActivity();
   await refreshVault();
+}
+
+function removeSeller(contact) {
+  return perform(async () => {
+    await desk.removeContact(contact.revision);
+    clearReview();
+    byId('seller-search').value = '';
+    await refresh();
+    note('Seller removed. Save and confirm the seller again before paying its invoices.');
+  });
 }
 
 function refreshActivity() {
@@ -93,7 +103,7 @@ async function perform(action) {
 }
 
 byId('seller-search').addEventListener('input', () => {
-  if (snapshot && !busy) renderContacts(snapshot.contacts);
+  if (snapshot && !busy) renderContacts(snapshot.contacts, removeSeller);
 });
 
 function resetFilters() {
@@ -294,7 +304,7 @@ window.addEventListener('pageshow', event => {
 setupBatch(perform, () => snapshot, async () => {
   const latest = await desk.snapshot();
   snapshot = latest;
-  renderContacts(snapshot.contacts);
+  renderContacts(snapshot.contacts, removeSeller);
   refreshActivity();
   return latest;
 });

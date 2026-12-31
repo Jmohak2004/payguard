@@ -1,6 +1,6 @@
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
 
-export function renderContacts(contacts) {
+export function renderContacts(contacts, onRemove) {
   const picker = byId('seller-choice');
   const prior = picker.value;
   picker.replaceChildren(new Option('Choose a seller', ''));
@@ -34,6 +34,7 @@ export function renderContacts(contacts) {
       byId('confirmed').checked = false;
       byId('ens').focus();
     }));
+    if (onRemove) row.append(button('Remove ' + contact.name, () => onRemove(contact)));
     directory.append(row);
   }
   if (Array.from(picker.options).some(option => option.value === prior)) picker.value = prior;
