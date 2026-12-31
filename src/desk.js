@@ -52,7 +52,16 @@ export async function createDesk(mode, options = {}) {
     flushing = true;
     try {
       if ((await relayStatus()).audit) {
-        for (const event of (await store.read()).events) if (!event.anchored) await anchor(event.digest);
+        for (;;) {
+          const pending = (await store.read()).events.filter(event => !event.anchored);
+          if (!pending.length) break;
+          let progressed = false;
+          for (const event of pending) {
+            try { await anchor(event.digest); progressed = true; }
+            catch { /* Keep this digest pending; other events can still anchor. */ }
+          }
+          if (!progressed) break;
+        }
       }
     } catch { /* Pending events remain available to retry in Activity. */ }
     finally { flushing = false; }

@@ -6,7 +6,7 @@ import { dispatch } from '../src/core/wallet.js';
 
 const payee = '0x' + '12'.repeat(20);
 const hash = '0x' + 'ef'.repeat(32);
-async function setup() {
+async function setup(post) {
   const data = emptyState();
   let time = Date.now();
   const network = {
@@ -16,7 +16,7 @@ async function setup() {
     preflight: async () => 10n, send: async () => hash, receipt: async () => 'paid'
   };
   const store = { read: async () => structuredClone(data), update: async fn => structuredClone(fn(data)) };
-  const desk = await createDesk('testnet', { network, store, now: () => time });
+  const desk = await createDesk('testnet', { network, store, now: () => time, post });
   const input = { name:'studio.eth', chainId:296, token:'native', limit:'2', confirmed:true };
   const contact = await desk.saveContact(input);
   const invoice = JSON.parse(desk.sample(contact));
@@ -103,6 +103,53 @@ test('unsupported asset precision produces a recorded review decision', async ()
   assert.match(result.reasons.join(' '), /precision/);
   assert.equal(result.approvalId, undefined);
   assert.equal((await desk.snapshot()).events.at(-1).type, 'ASK');
+});
+
+test('audit anchoring continues past a failing digest and drains events logged during a flush', async t => {
+  const originalFetch = globalThis.fetch;
+  const originalLocation = globalThis.location;
+  t.after(() => { globalThis.fetch = originalFetch; globalThis.location = originalLocation; });
+  globalThis.location = { hostname: '127.0.0.1' };
+  globalThis.fetch = async url => {
+    if (String(url) === '/api/status') return Response.json({ audit: true, csrfToken: 'a'.repeat(64) });
+    throw new Error('unexpected relay call');
+  };
+  let failAll = false;
+  let blocked = null;
+  const post = async (path, body) => {
+    if (failAll || body.digest === blocked) throw new Error('HCS unavailable');
+    return { transactionId: '0.0.1@1.0', topicId: '0.0.2', sequence: '7' };
+  };
+  const until = async check => {
+    for (let i = 0; i < 100; i++) {
+      if (await check()) return;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.fail('timed out waiting for audit anchoring');
+  };
+  const { desk, contact, invoice } = await setup(post);
+  await until(async () => (await desk.snapshot()).events[0]?.anchored);
+  failAll = true;
+  await desk.review(invoice, contact);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const stuck = (await desk.snapshot()).events.at(-1);
+  assert.equal(stuck.anchored, undefined);
+  failAll = false;
+  blocked = stuck.digest;
+  await desk.review(invoice, contact);
+  await until(async () => {
+    const events = (await desk.snapshot()).events;
+    return events.length === 3 && events[2].anchored && !events[1].anchored;
+  });
+  const events = (await desk.snapshot()).events;
+  assert.equal(events[0].anchored.sequence, '7');
+  assert.equal(events[1].digest, stuck.digest);
+  blocked = null;
+  await desk.review(invoice, contact);
+  await until(async () => {
+    const all = (await desk.snapshot()).events;
+    return all.length === 4 && all.every(event => event.anchored);
+  });
 });
 
 test('a reconcile hash must match the hash recorded for the attempt', async () => {
