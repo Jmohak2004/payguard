@@ -166,8 +166,8 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
     list.append(summary);
   }
   if (payments.length) list.append(element('h3', 'Payments', 'history-heading'));
-  payments.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
-  appendPages(list, payments, 'payments', payment => {
+  const orderedPayments = [...payments].sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+  appendPages(list, orderedPayments, 'payments', payment => {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', payment.seller + ' · ' + payment.number), fields([
       ['Action', payment.action], ['Recipient', payment.address], ['Asset', payment.token],
@@ -218,8 +218,8 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
     return row;
   });
   if (events.length) list.append(element('h3', 'Audit events', 'history-heading'));
-  events.sort((a,b) => new Date(b.at) - new Date(a.at));
-  appendPages(list, events, 'audit events', event => {
+  const orderedEvents = [...events].sort((a,b) => new Date(b.at) - new Date(a.at));
+  appendPages(list, orderedEvents, 'audit events', event => {
     const row = element('article', undefined, 'activity-row');
     row.append(element('h3', event.type), element('time', activityTime(event.at), 'meta'), element('p', printable(event.detail)));
     const evidence = element('details');
