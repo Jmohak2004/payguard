@@ -106,6 +106,7 @@ export function renderReview(invoice, review, mode, approve, vault) {
 }
 
 export function renderReceipt(payment, mode) {
+  stopExpiryTimer();
   const panel = element('section', undefined, 'result');
   const title = element('h3', payment.status === 'funded' ? 'Funding swap confirmed' : mode === 'practice' ? 'Practice payment recorded' : 'Payment status');
   title.tabIndex = -1;
