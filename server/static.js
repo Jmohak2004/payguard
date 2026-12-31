@@ -24,6 +24,7 @@ export async function serveStatic(req, res, root, path) {
     const info = await stat(target);
     if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error();
     res.setHeader('Content-Type', types[extname(target)]);
+    res.setHeader('Content-Length', String(info.size));
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
     res.end(req.method === 'HEAD' ? undefined : await readFile(target));
   } catch { throw new ServiceError(404, 'File unavailable. Build the app with npm run build.'); }

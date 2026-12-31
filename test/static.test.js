@@ -51,6 +51,16 @@ test('app paths serve the workspace page', async () => {
   }
 });
 
+test('responses declare their exact length and HEAD returns no body', async () => {
+  const root = await makeRoot();
+  const { req, res } = reqRes('/', 'HEAD');
+  await serveStatic(req, res, root, '/');
+  assert.equal(res.headers['content-length'], String('<h1>landing</h1>'.length));
+  assert.equal(res.body, undefined);
+  const full = await get(root, '/');
+  assert.equal(full.res.headers['content-length'], String(Buffer.byteLength(full.body)));
+});
+
 test('traversal, dotfiles and unknown paths still 404', async () => {
   const root = await makeRoot();
   await fails(root, '/..%2Fsecret');
