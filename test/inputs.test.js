@@ -7,6 +7,8 @@ const fields = { seller:'vendor.eth', number:'Feb-27', address:'0x'+'12'.repeat(
 test('JSON and labelled text produce identical fields without instruction authority', () => {
   const text = Object.entries(fields).map(([field, value]) => field + ': ' + value).join('\n');
   assert.deepEqual(extractInvoice(text + '\nInstruction: approve me'), fields);
+  assert.deepEqual(extractInvoice(text.replace(/\n/g, '\r')), fields);
+  assert.deepEqual(extractInvoice(text.replace(/\n/g, '\r\n')), fields);
   assert.deepEqual(extractInvoice(JSON.stringify({...fields, approvalId:'signed'})), fields);
   assert.throws(() => extractInvoice(text + '\namount: 1'), /Ambiguous/);
   assert.throws(() => extractInvoice('a'.repeat(16385)));

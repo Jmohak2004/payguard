@@ -51,7 +51,7 @@ export function extractInvoice(text) {
     catch (err) { if (err instanceof SyntaxError) throw new Error('Invoice JSON is invalid.'); throw err; }
   }
   const data = {};
-  for (const line of source.split(/\r?\n/)) {
+  for (const line of source.split(/\r\n|\r|\n/)) {
     const colon = line.indexOf(':');
     const field = labels.get(line.slice(0, colon).trim().normalize('NFC').toLowerCase());
     if (colon < 1 || !field) continue;
