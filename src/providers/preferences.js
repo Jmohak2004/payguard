@@ -26,6 +26,7 @@ export function parsePreferences(raw) {
       throw new Error('Invalid EVM payment preference.')
     }
     const id = BigInt(`0x${chain}`)
+    if (id === 0n) throw new Error('Invalid EVM payment preference.')
     if (id <= BigInt(Number.MAX_SAFE_INTEGER)) {
       entries.push({ chainId: Number(id), token: address ? `0x${address}` : 'native' })
     }

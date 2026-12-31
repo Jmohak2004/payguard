@@ -35,7 +35,7 @@ test('preference list retains order and distinguishes a native asset from a cont
   assert.deepEqual(parsePreferences('0x'), [])
 })
 test('one malformed tail invalidates the whole preference list', () => {
-  for (const bad of ['0x1', preference + '00', '0x000100000000', '0x0001000002000100', '0x0001000001010101', '0x00020000010100']) {
+  for (const bad of ['0x1', preference + '00', '0x000100000000', '0x00010000010000', '0x0001000002000100', '0x0001000001010101', '0x00020000010100']) {
     assert.throws(() => parsePreferences(bad))
   }
 })
