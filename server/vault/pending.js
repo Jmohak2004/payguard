@@ -58,7 +58,11 @@ export function createPendingStore({ env = process.env, dir, now = Date.now } = 
       if (error.code === 'ENOENT') throw new ServiceError(404, 'Unknown vault request.');
       throw error;
     }
-    return JSON.parse(raw);
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new ServiceError(500, 'Stored vault request metadata is unreadable. Check the state directory.');
+    }
   }
 
   async function writeMetadata(record) {

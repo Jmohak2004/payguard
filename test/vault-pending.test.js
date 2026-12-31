@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPendingStore } from '../server/vault/pending.js';
@@ -61,6 +61,13 @@ test('create reuses existing metadata for the same txId', async t => {
   const second = await store.create(metadata({ seller: 'someone-else' }));
   assert.equal(second.seller, first.seller);
   assert.equal((await store.list()).length, 1);
+});
+
+test('corrupt metadata files report a clear error and are skipped by list', async t => {
+  const { dir, store } = await setup(t);
+  await writeFile(join(dir, '7.json'), '{not json');
+  await assert.rejects(store.get('7'), error => error.status === 500 && /unreadable/.test(error.message));
+  assert.deepEqual(await store.list(), []);
 });
 
 test('remove drops the entry; unknown txIds report cleanly', async t => {
