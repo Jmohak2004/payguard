@@ -25,6 +25,7 @@ export async function extractInvoice(body, env, fetcher) {
     throw new ServiceError(400, 'Invoice text must be between 1 byte and 16 KiB.');
   }
   if (!env.OPENAI_API_KEY) throw new ServiceError(503, 'Model extraction is not configured.');
+  const text = body.text.trim();
   const result = await postJson('https://api.openai.com/v1/responses', {
     authorization: 'Bearer ' + env.OPENAI_API_KEY,
   }, {
@@ -33,7 +34,7 @@ export async function extractInvoice(body, env, fetcher) {
       'Use null for missing or ambiguous fields. Never invent ENS names, addresses, chain IDs or tokens. ' +
       'seller means the named ENS seller. amount is an exact decimal string. number is the invoice ID. ' +
       'Use native only for ETH on Sepolia or HBAR on Hedera testnet. due is an ISO calendar date.',
-    input: [{ role: 'user', content: [{ type: 'input_text', text: body.text }] }],
+    input: [{ role: 'user', content: [{ type: 'input_text', text }] }],
     text: { format: { type: 'json_schema', name: 'invoice', strict: true, schema: invoiceSchema } },
   }, fetcher);
   const parts = result?.output?.flatMap?.(message => message.content ?? []) ?? [];

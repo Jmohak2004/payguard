@@ -23,6 +23,18 @@ test('extracts a bounded draft with strict schema and no callable tools', async 
   assert.deepEqual(result.invoice, fields);
 });
 
+test('surrounding whitespace is trimmed before the text reaches the model', async () => {
+  let sent;
+  const result = await extractInvoice({ text: '\n\t  seller: artist.eth  \n' }, { OPENAI_API_KEY: 'test' },
+    async (url, request) => {
+      sent = JSON.parse(request.body).input[0].content[0].text;
+      return Response.json({ status: 'completed', output: [{ type: 'message',
+        content: [{ type: 'output_text', text: JSON.stringify(fields) }] }] });
+    });
+  assert.equal(sent, 'seller: artist.eth');
+  assert.deepEqual(result.invoice, fields);
+});
+
 test('refused or incomplete responses leave the invoice unapproved', async () => {
   for (const result of [{ status: 'incomplete' }, { status: 'completed', output: [
     { content: [{ type: 'refusal' }] }] }, { status: 'completed', output: [] }]) {
