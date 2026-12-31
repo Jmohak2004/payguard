@@ -7,6 +7,7 @@ export async function openStore(mode) {
   const db = await new Promise((resolve, reject) => {
     const request = indexedDB.open('payguard-desk', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('desks');
+    request.onblocked = () => reject(new Error('Local storage is blocked by another PayGuard tab. Close other tabs and reload.'));
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(new Error('Local storage is unavailable.'));
   });
@@ -20,7 +21,11 @@ export async function openStore(mode) {
       get.onsuccess = () => {
         try {
           const current = get.result ?? emptyState();
-          if (current.version !== 1 || !verifyJournal(current.events)) throw new Error('Local records failed integrity checks.');
+          const shape = current && typeof current === 'object' &&
+            Array.isArray(current.contacts) && Array.isArray(current.payments) && Array.isArray(current.events);
+          if (!shape || current.version !== 1 || !verifyJournal(current.events)) {
+            throw new Error('Local records failed integrity checks.');
+          }
           result = operation(current);
           if (access === 'readwrite') desks.put(current, mode);
         } catch (err) { failure = err; tx.abort(); }
