@@ -294,6 +294,11 @@ window.addEventListener('hashchange', () => {
     refresh().catch(error => note(error.message, true));
   }
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && desk && !busy) {
+    refresh().catch(error => note(error.message, true));
+  }
+});
 window.addEventListener('pageshow', event => {
   if (event.persisted && desk) perform(async () => {
     clearReview();
