@@ -13,6 +13,10 @@ async function readBody(req) {
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) {
     throw new ServiceError(415, 'Send a JSON request.');
   }
+  const declared = req.headers['content-length'];
+  if (declared !== undefined && (!/^\d+$/.test(declared) || Number(declared) > 65_536)) {
+    throw new ServiceError(413, 'Request is too large.');
+  }
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { get } from 'node:http';
+import { get, request } from 'node:http';
 import { mkdtemp, rm, writeFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ async function fixture(t, root) {
   const post = (path, body, extra) => fetch(origin + path, { method: 'POST', headers: {
     origin, cookie, 'x-payguard-token': data.csrfToken, 'content-type': 'application/json', ...extra,
   }, body });
-  return { origin, data, post };
+  return { origin, data, cookie, post };
 }
 
 test('relay requires exact local Host and Origin, session cookie and paired request token', async t => {
@@ -47,6 +47,20 @@ test('relay enforces method, payload size, JSON and content type', async t => {
   assert.equal((await post('/api/extract', '{')).status, 400);
   assert.equal((await post('/api/extract', '{}', { 'content-type': 'text/plain' })).status, 415);
   assert.equal((await post('/api/extract', 'a'.repeat(70_000))).status, 413);
+});
+
+test('declared oversized bodies are rejected before the body is read', async t => {
+  const { origin, data, cookie } = await fixture(t);
+  const status = await new Promise((resolve, reject) => {
+    const req = request(origin + '/api/extract', { method: 'POST', headers: {
+      origin, cookie, 'x-payguard-token': data.csrfToken, 'content-type': 'application/json',
+      'content-length': '70000',
+    }});
+    req.on('response', response => { response.resume(); resolve(response.statusCode); });
+    req.on('error', reject);
+    req.end();
+  });
+  assert.equal(status, 413);
 });
 
 test('serves built files and rejects hidden files and symlinks outside dist', async t => {
