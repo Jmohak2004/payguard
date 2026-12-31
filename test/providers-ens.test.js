@@ -71,3 +71,13 @@ test('unsigned provisioning calls round-trip through the preference parser', asy
   assert.throws(() => sellerRecordCalls({ name: 'a.eth', chainId: 1, payee: account, assets: ['native'] }))
   assert.throws(() => agentRecordCalls({ name: 'a.eth', context: 'desk', endpoint: 'javascript:void(0)' }))
 })
+
+test('record provisioning rejects oversized, duplicate and malformed asset lists', async () => {
+  const { sellerRecordCalls } = await import('../src/providers/records.js')
+  const base = { name: 'seller.eth', chainId: 296, payee: account }
+  assert.throws(() => sellerRecordCalls({ ...base, assets: [] }), /32/)
+  assert.throws(() => sellerRecordCalls({ ...base, assets: Array(33).fill('native') }), /32/)
+  assert.throws(() => sellerRecordCalls({ ...base, assets: ['native', 'native'] }), /Duplicate/)
+  assert.throws(() => sellerRecordCalls({ ...base, payee: zeroAddress, assets: ['native'] }), /seller/)
+  assert.throws(() => sellerRecordCalls({ ...base, name: '', assets: ['native'] }), /ENS name/)
+})
