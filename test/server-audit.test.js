@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createAudit } from '../server/audit.js';
 
@@ -42,6 +42,20 @@ test('ambiguous consensus status is reconciled under the original ID', async t =
   assert.equal(resolved.sequence, '5');
   assert.equal(sends, 1);
   assert.equal(queries, 1);
+});
+
+test('an unreadable journal entry fails closed without allocating a new transaction id', async t => {
+  const { env, ledger, filename } = await fixture(t);
+  await mkdir(dirname(filename), { recursive: true });
+  let allocations = 0;
+  const realAllocate = ledger.allocate;
+  ledger.allocate = () => { allocations++; return realAllocate(); };
+  const audit = createAudit(env, async () => ledger);
+  for (const contents of ['{broken', JSON.stringify({ transactionId: 'not-an-id' }), 'null']) {
+    await writeFile(filename, contents);
+    await assert.rejects(audit({ digest }), { status: 502 });
+  }
+  assert.equal(allocations, 0);
 });
 
 test('an unsupported operator key type is refused instead of guessed', async () => {

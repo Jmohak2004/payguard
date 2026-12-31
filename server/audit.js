@@ -64,7 +64,13 @@ export function createAudit(env, connect = connectTestnet) {
         } finally { await handle.close(); }
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
-        state = JSON.parse(await readFile(file, 'utf8'));
+        let stored;
+        try { stored = JSON.parse(await readFile(file, 'utf8')); }
+        catch { throw new Error('The HCS journal entry is unreadable. Check the state directory before retrying.'); }
+        if (typeof stored?.transactionId !== 'string' || !/^\d+\.\d+\.\d+@\d+\.\d+$/.test(stored.transactionId)) {
+          throw new Error('The HCS journal entry is incomplete. Check the state directory before retrying.');
+        }
+        state = stored;
         if (state.sequence) return state;
       }
       // An uncertain send is looked up by its original ID. Never allocate a
