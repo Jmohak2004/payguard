@@ -10,6 +10,15 @@ export function reserve(state, intent, mode, firstBlock, now) {
   }
   const key = invoiceKey(invoice);
   if (state.payments.some(p => p.key === key && preventsRetry(p))) throw new Error('This invoice is already reserved or paid.');
+  if (mode === 'testnet') {
+    const { transaction, account, action, fundingUnits } = prepared;
+    if (!transaction || typeof account !== 'string' || !account) {
+      throw new Error('Payment plan is incomplete. Review the invoice again.');
+    }
+    if (action === 'fund' && fundingUnits === undefined) {
+      throw new Error('Funding plan is incomplete. Review the invoice again.');
+    }
+  }
   const payment = { ...invoice, id: crypto.randomUUID(), key, symbol: contact.symbol,
     baseUnits: units(invoice.amount, contact.decimals).toString(), action: prepared.action,
     createdAt: new Date(now).toISOString(), status: mode === 'practice' ? 'simulated' : 'dispatching' };
