@@ -23,6 +23,9 @@ export async function quoteSaucer({ client, router = SAUCER_ROUTER, wrappedNativ
   if (amounts.length !== 2 || amounts[1] !== amountOut) throw new Error('Unexpected SaucerSwap quote.')
   const amountIn = amounts[0] * WEIBARS_PER_TINYBAR
   const maxAmountIn = cappedAmount(amounts[0], slippageBps) * WEIBARS_PER_TINYBAR
+  if (amountIn > 2n ** 256n - 1n || maxAmountIn > 2n ** 256n - 1n) {
+    throw new Error('SaucerSwap quote exceeds the payable range.')
+  }
   const deadline = Math.floor(Date.now() / 1000) + 90
   const data = encodeFunctionData({
     abi: SAUCER_ABI, functionName: 'swapETHForExactTokens', args: [amountOut, path, account, BigInt(deadline)],

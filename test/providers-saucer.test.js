@@ -37,3 +37,9 @@ test('SaucerSwap requires the expected testnet deployment, chain, positive amoun
   options.client.getChainId = async () => 295
   await assert.rejects(quoteSaucer(options), /RPC/)
 })
+test('SaucerSwap rejects quotes whose weibar input overflows uint256', async () => {
+  const options = request()
+  const tinybars = (2n ** 256n - 1n) / 10n ** 10n
+  options.client.readContract = async args => args.functionName === 'whbar' ? whbar : [tinybars, 100n]
+  await assert.rejects(quoteSaucer(options), /payable range/)
+})
