@@ -13,8 +13,9 @@ export const preventsRetry = payment => !['failed', 'funded', 'cancelled'].inclu
 export function assess(invoice, contact, current, payments) {
   const ask = [];
   const block = [];
-  if (payments.some(p => p.key === invoiceKey(invoice) && preventsRetry(p))) {
-    block.push('This seller and invoice number already have a recorded or pending payment.');
+  const prior = payments.find(p => p.key === invoiceKey(invoice) && preventsRetry(p));
+  if (prior) {
+    block.push('This seller and invoice number already have a ' + prior.status + ' payment.');
   }
   if (!contact) ask.push('Save and independently confirm this seller, chain and asset.');
   if (contact && !current) ask.push('Current seller records could not be verified. Review again after resolution succeeds.');
