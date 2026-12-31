@@ -39,6 +39,8 @@ export async function resolveAgent({ client, name: input }) {
     throw new Error('Agent discovery records are missing or too large.')
   }
   const url = new URL(endpoint)
-  if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Agent web endpoint requires HTTPS.')
+  if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 2048) {
+    throw new Error('Agent web endpoint requires HTTPS.')
+  }
   return { name, context, endpoint: url.href }
 }

@@ -56,6 +56,9 @@ test('agent discovery reads text as inert content and rejects unsafe endpoint sc
   assert.deepEqual(await resolveAgent({ client, name: 'desk.eth' }), { name: 'desk.eth', context: 'Agent description', endpoint })
   endpoint = 'javascript:alert(1)'
   await assert.rejects(resolveAgent({ client, name: 'desk.eth' }), /HTTPS/)
+  endpoint = 'https://example.org/' + 'é'.repeat(700)
+  assert.ok(endpoint.length < 2048)
+  await assert.rejects(resolveAgent({ client, name: 'desk.eth' }), /HTTPS/)
 })
 
 test('unsigned provisioning calls round-trip through the preference parser', async () => {
