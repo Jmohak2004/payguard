@@ -52,6 +52,16 @@ test('app paths serve the workspace page', async () => {
   }
 });
 
+test('fingerprint assets are cached as immutable while pages stay uncached', async () => {
+  const root = await makeRoot();
+  await mkdir(join(root, 'assets'), { recursive: true });
+  await writeFile(join(root, 'assets', 'app-abc123.js'), 'export {};');
+  const asset = await get(root, '/assets/app-abc123.js');
+  assert.equal(asset.res.headers['cache-control'], 'public, max-age=31536000, immutable');
+  const page = await get(root, '/');
+  assert.equal(page.res.headers['cache-control'], undefined);
+});
+
 test('single byte ranges serve partial media with 206 and reject impossible spans', async () => {
   const root = await makeRoot();
   async function ranged(range, method = 'GET') {

@@ -45,6 +45,9 @@ export async function serveStatic(req, res, root, path) {
     const info = await stat(target);
     if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error();
     res.setHeader('Content-Type', types[extname(target)]);
+    if (name.startsWith('/assets/')) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
     res.setHeader('Accept-Ranges', 'bytes');
     const range = parseRange(req.headers?.range, info.size);
