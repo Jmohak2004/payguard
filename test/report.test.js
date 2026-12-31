@@ -28,6 +28,14 @@ test('totals exclude swaps and pending rows and never combine distinct assets or
   assert.deepEqual(totals.map(group => group.amount), ['9007199254740995.4001', '1.2', '1.2', '1.2']);
 });
 
+test('status filters select completed or simulated payments and exclude audit events', () => {
+  const rows = [{status: 'paid'}, {status: 'simulated'}, {status: 'failed'}, {status: 'pending'}];
+  const events = [{type: 'PAY'}];
+  assert.deepEqual(filterActivity({payments: rows, events}, {kind: 'paid'}), {payments: [rows[0]], events: []});
+  assert.deepEqual(filterActivity({payments: rows, events}, {kind: 'simulated'}), {payments: [rows[1]], events: []});
+  assert.deepEqual(filterActivity({payments: rows, events}, {kind: 'payments'}).payments, rows);
+});
+
 test('spreadsheet export quotes delimiters, neutralizes formulas and preserves decimal text', () => {
   const csv = paymentsCsv([{symbol: ' =SUM("a,b")', amount: '0.000000000000000001'}], 'practice');
   assert.ok(csv.includes(`"' =SUM(""a,b"")"`));

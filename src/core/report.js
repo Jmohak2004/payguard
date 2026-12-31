@@ -1,5 +1,11 @@
 export const needsFollowUp = payment => ['pending', 'dispatching'].includes(payment.status);
 
+function paymentMatches(row, kind) {
+  if (kind === 'pending') return needsFollowUp(row);
+  if (kind === 'paid' || kind === 'simulated') return row.status === kind;
+  return kind === 'all' || kind === 'payments';
+}
+
 export function filterActivity(snapshot, {query = '', kind = 'all', from, to} = {}) {
   const needle = query.trim().toLowerCase();
   const matches = record => {
@@ -9,7 +15,7 @@ export function filterActivity(snapshot, {query = '', kind = 'all', from, to} = 
   };
   return {
     payments: kind === 'events' ? [] : snapshot.payments.filter(row =>
-      (kind !== 'pending' || needsFollowUp(row)) && matches(row)),
+      paymentMatches(row, kind) && matches(row)),
     events: ['events', 'all'].includes(kind) ? snapshot.events.filter(matches) : [],
   };
 }
