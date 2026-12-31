@@ -8,6 +8,17 @@ export function dueText(due, now = Date.now(), locale) {
   return due + ' · ' + date + ' (' + relative + ', UTC)';
 }
 
+const EXPLORERS = {
+  296: 'https://hashscan.io/testnet/transaction/',
+  11155111: 'https://sepolia.etherscan.io/tx/',
+};
+
+export function explorerUrl(chainId, hash) {
+  const base = EXPLORERS[chainId];
+  if (!base || typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash)) return undefined;
+  return base + hash.toLowerCase();
+}
+
 export function localAmount(amount, locale) {
   const [whole, fraction] = amount.split('.');
   const format = new Intl.NumberFormat(locale);

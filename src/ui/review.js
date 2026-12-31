@@ -1,5 +1,5 @@
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
-import {dueText, localAmount} from './format.js';
+import {dueText, explorerUrl, localAmount} from './format.js';
 import {invoiceKey} from '../core/policy.js';
 
 function vaultResult(host, result) {
@@ -111,8 +111,21 @@ export function renderReceipt(payment, mode) {
   title.tabIndex = -1;
   panel.append(title, fields([
     ['Invoice', payment.number], ['Amount', payment.amount + ' ' + payment.symbol], ['Status', payment.status],
-    ...(payment.hash ? [['Transaction', payment.hash]] : []),
   ]));
+  if (payment.hash) {
+    const line = element('p', 'Transaction ');
+    const url = explorerUrl(payment.chainId, payment.hash);
+    if (url) {
+      const link = element('a', payment.hash);
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      line.append(link);
+    } else {
+      line.append(payment.hash);
+    }
+    panel.append(line);
+  }
   const link = element('a', 'View activity →');
   link.href = '#activity';
   panel.append(link);

@@ -1,5 +1,6 @@
 import {filterActivity, needsFollowUp, paymentTotals, paymentsCsv} from '../core/report.js';
 import {button, byId, chainName, dateText, element, fields} from './elements.js';
+import {explorerUrl} from './format.js';
 
 export function vaultHost() {
   let host = byId('vault-approvals');
@@ -171,8 +172,22 @@ export function renderActivity(snapshot, mode, reconcile, anchor) {
     row.append(element('h3', payment.seller + ' · ' + payment.number), fields([
       ['Action', payment.action], ['Recipient', payment.address], ['Asset', payment.token],
       ['Amount', payment.amount + ' ' + payment.symbol], ['Network', chainName(payment.chainId)],
-      ['Status', payment.status], ['Created', activityTime(payment.createdAt)], ...(payment.hash ? [['Transaction', payment.hash]] : []),
+      ['Status', payment.status], ['Created', activityTime(payment.createdAt)],
     ]));
+    if (payment.hash) {
+      const line = element('p', 'Transaction ');
+      const url = explorerUrl(payment.chainId, payment.hash);
+      if (url) {
+        const link = element('a', payment.hash);
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+        line.append(link);
+      } else {
+        line.append(payment.hash);
+      }
+      row.append(line);
+    }
     row.append(button('Download payment record', () => {
       const record = {version: 1, environment: mode, exportedAt: new Date().toISOString(), payment};
       download(JSON.stringify(record, null, 2), 'application/json', 'payguard-' + mode + '-' + payment.id + '.json');
