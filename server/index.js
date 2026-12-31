@@ -71,6 +71,7 @@ export function createRelay({ env = process.env, fetcher = fetch, connectAudit,
           audit: auditReady(env), vault: vaultEnabled(env), csrfToken,
           publicDemo: isPublicMode(env), demoToken: Boolean(env.DEMO_ADMIN_TOKEN) });
       }
+      if (path === '/api/status') throw new ServiceError(405, 'Use GET for this operation.');
       if (!path.startsWith('/api/')) {
         if (!['GET', 'HEAD'].includes(req.method)) throw new ServiceError(405, 'Method unavailable.');
         return await serveStatic(req, res, root, path);

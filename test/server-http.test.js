@@ -43,6 +43,7 @@ test('relay requires exact local Host and Origin, session cookie and paired requ
 test('relay enforces method, payload size, JSON and content type', async t => {
   const { origin, post } = await fixture(t);
   assert.equal((await fetch(origin + '/api/extract')).status, 405);
+  assert.equal((await post('/api/status', '{}')).status, 405);
   assert.equal((await post('/api/invalid', '{}')).status, 404);
   assert.equal((await post('/api/extract', '{')).status, 400);
   assert.equal((await post('/api/extract', '{}', { 'content-type': 'text/plain' })).status, 415);
