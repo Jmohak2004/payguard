@@ -43,6 +43,16 @@ test('selection, approval expiry and reconfirmation invalidate stale intent', as
   await desk.saveContact(input);
   await assert.rejects(desk.approve(b.approvalId),/changed/);
 });
+test('a changed seller is rejected before the approval reaches re-assessment', async () => {
+  const {desk,contact,invoice,input} = await setup();
+  const {approvalId} = await desk.review(invoice,contact);
+  await desk.saveContact(input);
+  const before = (await desk.snapshot()).events.filter(event => event.type === 'PAY').length;
+  await assert.rejects(desk.approve(approvalId),/changed/);
+  const state = await desk.snapshot();
+  assert.equal(state.events.filter(event => event.type === 'PAY').length, before);
+  assert.equal(state.payments.length,0);
+});
 test('approval re-resolves seller and checks asset metadata before invoking the wallet', async () => {
   const {desk,network,contact,invoice} = await setup();
   const {approvalId} = await desk.review(invoice,contact);

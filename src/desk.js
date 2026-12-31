@@ -143,6 +143,9 @@ export async function createDesk(mode, options = {}) {
     if (!intent || intent.expiresAt <= now()) throw new Error('Approval expired or already used. Review again.');
     const { invoice, contact, prepared } = intent;
     const state = await store.read();
+    if (state.contacts.find(c => sameContact(c, invoice))?.revision !== contact.revision) {
+      throw new Error('Saved seller changed. Review the invoice again.');
+    }
     const check = assess(invoice, contact, await current(invoice, contact), state.payments);
     if (check.decision !== 'PAY') {
       await log(check.decision, invoice.seller + ' / ' + invoice.number + ' / ' + check.reasons.join(' '));
