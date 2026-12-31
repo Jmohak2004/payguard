@@ -16,6 +16,8 @@ npm start
 
 Open **http://127.0.0.1:8787**. In **Sellers**, enter a practice ENS name, choose a network and limit, and confirm the independent identity check. In **Workspace**, select the seller, click **Use practice invoice**, then **Verify invoice**. Inspect the recipient and funding plan, approve, and open **Activity** for the receipt. Changing the payee or submitting the same paid invoice demonstrates a block. Raising the amount above the saved limit demonstrates a review request.
 
+Use **Remove** on a saved seller to delete it. Its pending approvals stop working. Save and confirm the seller again before paying its invoices.
+
 For development use `npm run dev`. The Vite server proxies local API calls to port 8787. Copy `.env.example` to `.env` before configuring any optional providers. Browser-exposed `VITE_SEPOLIA_RPC` and `VITE_HEDERA_RPC` can override the public RPC URLs at build time. Keep provider secrets in the local relay. Only the contents of `dist/` belong on a static web host.
 
 ## Invoice input
@@ -60,11 +62,11 @@ In **Workspace**, open **Check multiple invoices** and select up to 50 UTF-8 TXT
 
 ### Reconcile and export
 
-1. Open **Activity** and select **Needs follow-up** to find pending and dispatching attempts. Select **Payments** to include completed attempts.
+1. Open **Activity** and select **Needs follow-up** to find pending and dispatching attempts. Select **Payments** to include completed attempts. **Paid** and **Simulated** show one outcome across all networks.
 2. Search by seller or invoice. Both date boundaries include the entire UTC day. Changing the history timestamp display affects only the displayed time.
 3. Expand the totals to see paid and simulated amounts grouped separately by chain and asset. Funding swaps and unresolved attempts do not contribute.
 4. Export filtered payments as CSV, including matches beyond the first 25 visible records. Import identifiers and amounts as text in spreadsheets. The full JSON export ignores filters and includes all events and payments in the selected environment.
-5. Use **Download payment record** for a single attempt. Check its status and environment before sharing. Downloads may contain addresses and transaction details. A simulated or pending record does not establish settlement.
+5. Use **Download payment record** for a single attempt. Check its status and environment before sharing. Downloads may contain addresses and transaction details. A simulated or pending record does not establish settlement. Transaction hashes in payment rows and receipts link to Etherscan on Sepolia and HashScan on Hedera testnet.
 
 ## How payment works
 
@@ -101,6 +103,7 @@ Every approval is a Bloxchain transaction on a governed Sepolia vault: PAY withi
 
 ```sh
 npm test
+npm run test:relay # relay and provider routes only
 npm run build
 npx --no-install playwright install chromium
 npm run test:browser
