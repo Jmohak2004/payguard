@@ -59,6 +59,20 @@ test('Uniswap rejects unsupported commands, altered assets, recipients, amounts,
     assert.throws(() => verify({ ...transaction(), ...change }))
   }
 })
+test('stored swap calldata rejects unknown commands and mismatched input counts', () => {
+  const deadline = BigInt(Math.floor(Date.now() / 1000) + 90);
+  const { args: [, inputs] } = decodeFunctionData({ abi: EXECUTE_ABI, data: calldata({ output: 5n, maximum: 505n }) });
+  for (const [commands, list] of [
+    ['0x0b', inputs],
+    ['0x0b810c04', inputs],
+    ['0x0b01010c04', [inputs[0], inputs[1]]],
+    ['0x0b010c', [inputs[0], inputs[1], inputs[2], inputs[3]]],
+  ]) {
+    const data = encodeFunctionData({ abi: EXECUTE_ABI, functionName: 'execute', args: [commands, list, deadline] });
+    assert.throws(() => storedSwapOutput(data), /approved funding request/, commands);
+  }
+});
+
 test('inconsistent Uniswap quotes stop before constructing any transaction', async () => {
   let calls = 0
   const post = async () => { calls++; return { routing: 'BRIDGE' } }
