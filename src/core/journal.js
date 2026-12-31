@@ -10,6 +10,7 @@ export function appendEvent(state, type, detail, now = Date.now()) {
 }
 
 export function verifyJournal(events) {
+  if (!Array.isArray(events)) return false;
   let previous = null;
   for (const event of events) {
     const digest = sha256(toBytes(JSON.stringify([previous, event.at, event.type, event.detail])));
