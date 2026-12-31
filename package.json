@@ -13,8 +13,10 @@
     "preview": "vite preview --host 127.0.0.1",
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test test/*.test.js",
+    "test:relay": "node --test test/server*.test.js",
     "test:browser": "playwright test",
     "test:live": "node --test test/providers.live.js",
+    "records": "node src/providers/records-cli.js",
     "vault:setup": "node --env-file-if-exists=.env scripts/vault-setup.js",
     "vault:demo": "node --env-file-if-exists=.env scripts/vault-demo.js"
   },
