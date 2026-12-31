@@ -6,11 +6,19 @@ function paymentMatches(row, kind) {
   return kind === 'all' || kind === 'payments';
 }
 
+function calendarDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : undefined;
+}
+
 export function filterActivity(snapshot, {query = '', kind = 'all', from, to} = {}) {
   const needle = query.trim().toLowerCase();
+  const start = calendarDay(from);
+  const end = calendarDay(to);
   const matches = record => {
     const day = (record.createdAt ?? record.at)?.slice(0, 10);
-    if ((from && day < from) || (to && day > to)) return false;
+    if ((start && day < start) || (end && day > end)) return false;
     return !needle || JSON.stringify(record).toLowerCase().includes(needle);
   };
   return {
