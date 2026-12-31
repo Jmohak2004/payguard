@@ -51,6 +51,7 @@ test('explicit token and decimals are honoured, garbage is refused', () => {
   assert.equal(config.token, custom);
   assert.equal(config.tokenDecimals, 18);
   assert.throws(() => readVaultConfig(validEnv({ VAULT_TOKEN: 'not-an-address' })), /VAULT_TOKEN/);
+  assert.throws(() => readVaultConfig(validEnv({ VAULT_TOKEN: '0x' + '00'.repeat(20) })), /VAULT_TOKEN/);
   assert.throws(() => readVaultConfig(validEnv({ VAULT_TOKEN_DECIMALS: 'many' })), /VAULT_TOKEN_DECIMALS/);
 });
 

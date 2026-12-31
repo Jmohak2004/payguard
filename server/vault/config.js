@@ -79,7 +79,7 @@ export function readVaultConfig(env = process.env) {
     }
   }
   const token = env.VAULT_TOKEN || SEPOLIA_USDC;
-  if (!ADDRESS_RE.test(token)) invalid.push('VAULT_TOKEN');
+  if (!ADDRESS_RE.test(token) || /^0x0{40}$/i.test(token)) invalid.push('VAULT_TOKEN');
   const tokenDecimals = env.VAULT_TOKEN_DECIMALS === undefined || env.VAULT_TOKEN_DECIMALS === ''
     ? 6
     : Number(env.VAULT_TOKEN_DECIMALS);
