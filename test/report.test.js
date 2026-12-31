@@ -28,6 +28,16 @@ test('totals exclude swaps and pending rows and never combine distinct assets or
   assert.deepEqual(totals.map(group => group.amount), ['9007199254740995.4001', '1.2', '1.2', '1.2']);
 });
 
+test('totals ignore records with missing or malformed amounts', () => {
+  const row = {chainId: 296, token: 'native', symbol: 'HBAR', amount: '1.5', status: 'paid'};
+  const totals = paymentTotals([row, {...row, amount: 'bad'}, {...row, amount: undefined}, {...row, amount: '1e3'},
+    {...row, amount: '2', status: 'simulated'}]);
+  assert.deepEqual(totals, [
+    {status: 'paid', chainId: 296, token: 'native', symbol: 'HBAR', amount: '1.5'},
+    {status: 'simulated', chainId: 296, token: 'native', symbol: 'HBAR', amount: '2'},
+  ]);
+});
+
 test('malformed date bounds are ignored instead of hiding every record', () => {
   const records = {payments: [{createdAt: '2028-02-29T23:59:59.999Z'}], events: [{at: '2028-03-01T00:00:00Z'}]};
   for (const filter of [{from: 'not-a-date'}, {to: '2028-02-30'}, {from: '2028-2-1'}, {from: 20280229}]) {

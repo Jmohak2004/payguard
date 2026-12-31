@@ -32,6 +32,7 @@ export function paymentTotals(payments) {
   const groups = new Map();
   for (const {status, action, token, chainId, symbol, amount} of payments) {
     if (action === 'fund' || !['paid', 'simulated'].includes(status)) continue;
+    if (typeof amount !== 'string' || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(amount)) continue;
     const key = [status, chainId, token].join('/');
     const group = groups.get(key) ?? {status, chainId, token, symbol, sum: 0n, scale: 0};
     const [whole, fraction = ''] = amount.split('.');
