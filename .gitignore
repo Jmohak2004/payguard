@@ -2,8 +2,9 @@
 .env.*
 !.env.example
 node_modules/
-.next/
 .vercel/
+.vercel.fluxera/
+.next/
 .DS_Store
 dist/
 coverage/
@@ -11,7 +12,3 @@ test-results/
 playwright-report/
 .payguard-vault/
 deployments/*.local.json
-.vercel
-.env*
-
-.vercel.fluxera/
