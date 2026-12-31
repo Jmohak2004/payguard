@@ -46,5 +46,7 @@ test('provider failures redact responses and cap successful payloads', async () 
   await assert.rejects(postJson('https://example.invalid', {}, {}, async () =>
     new Response('private value', { status: 403 })), error => error.status === 502 && !error.message.includes('private'));
   await assert.rejects(postJson('https://example.invalid', {}, {}, async () =>
+    new Response('slow down', { status: 429 })), error => error.status === 429 && /rate limit/.test(error.message));
+  await assert.rejects(postJson('https://example.invalid', {}, {}, async () =>
     new Response('a'.repeat(530_000))), { status: 502 });
 });

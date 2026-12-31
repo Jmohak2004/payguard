@@ -23,7 +23,10 @@ export async function postJson(url, headers, data, fetcher = fetch) {
     });
     if (!response.ok) {
       await response.body?.cancel();
-      throw new ServiceError(response.status === 429 ? 429 : 502,
+      if (response.status === 429) {
+        throw new ServiceError(429, 'The provider rate limit was reached. Try again shortly.');
+      }
+      throw new ServiceError(502,
         'The provider declined the request. Check service configuration, liquidity and quota.');
     }
     const chunks = [];
