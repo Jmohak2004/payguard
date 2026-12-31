@@ -44,6 +44,12 @@ test('ambiguous consensus status is reconciled under the original ID', async t =
   assert.equal(queries, 1);
 });
 
+test('an unsupported operator key type is refused instead of guessed', async () => {
+  const audit = createAudit({ HEDERA_TOPIC_ID: '0.0.111', HEDERA_OPERATOR_ID: '0.0.222',
+    HEDERA_OPERATOR_KEY: 'not-a-real-key', HEDERA_KEY_TYPE: 'rsa' });
+  await assert.rejects(audit({ digest }), { status: 503 });
+});
+
 test('only fixed-size digests reach configured testnet operators', async () => {
   const audit = createAudit({});
   await assert.rejects(audit({ digest: 'buyer@company.com' }), { status: 400 });

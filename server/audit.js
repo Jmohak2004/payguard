@@ -6,7 +6,9 @@ import { ServiceError, requireFields } from './errors.js';
 
 const entity = /^0\.0\.[1-9]\d{0,18}$/;
 export function auditReady(env) {
-  return entity.test(env.HEDERA_TOPIC_ID || '') && entity.test(env.HEDERA_OPERATOR_ID || '') &&
+  const keyType = env.HEDERA_KEY_TYPE;
+  const validKeyType = keyType === undefined || keyType === '' || keyType === 'ed25519' || keyType === 'ecdsa';
+  return validKeyType && entity.test(env.HEDERA_TOPIC_ID || '') && entity.test(env.HEDERA_OPERATOR_ID || '') &&
     Boolean(env.HEDERA_OPERATOR_KEY);
 }
 
